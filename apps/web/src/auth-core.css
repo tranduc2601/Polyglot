@@ -738,6 +738,26 @@ html:has(.auth-layout)::view-transition-new(*) {
     font-size: 12px !important;
     white-space: nowrap !important;
   }
+
+body:has(.auth-layout) > .assistant-panel,
+.auth-layout .assistant-panel {
+    position: fixed !important;
+    right: max(22px, env(safe-area-inset-right)) !important;
+    left: auto !important;
+    bottom: 76px !important;
+    width: min(420px, calc(100vw - 24px)) !important;
+    max-height: min(680px, calc(100dvh - 96px)) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border-radius: 20px !important;
+    background: var(--surface) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32) !important;
+    z-index: 1200 !important;
+  }
 }
 
 @media (max-width: 860px) {
@@ -747,7 +767,8 @@ html:has(.auth-layout)::view-transition-new(*) {
     right: auto !important;
     width: 100% !important;
     justify-content: flex-end !important;
-    padding: 4px 4px 0 !important;
+    padding: 2px 4px 0 !important;
+    margin-bottom: 2px !important;
     box-sizing: border-box !important;
   }
 
@@ -760,6 +781,10 @@ html:has(.auth-layout)::view-transition-new(*) {
     left: auto !important;
     width: 40px !important;
     height: 40px !important;
+  }
+
+.auth-layout[data-auth-mode="basic"] .assistant-bubble {
+    bottom: calc(120px + env(safe-area-inset-bottom)) !important;
   }
 
 .auth-layout:has(.cookie-consent-banner) .assistant-bubble {

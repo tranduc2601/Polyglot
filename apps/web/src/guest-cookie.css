@@ -180,6 +180,7 @@
 
 .cookie-consent-banner {
   position: fixed;
+  contain: layout style;
   left: 50%;
   right: auto;
   bottom: calc(82px + env(safe-area-inset-bottom));
@@ -436,5 +437,22 @@
     padding: 0 12px;
     font-size: 12px;
     white-space: nowrap;
+  }
+}
+
+@media (min-width: 861px) {
+  html:root body:has(.assistant-panel) .cookie-consent-banner,
+  html:root body:has(.assistant-panel) .auth-layout .cookie-consent-banner {
+    left: 16px !important;
+    right: auto !important;
+    transform: none !important;
+    width: min(760px, calc(100vw - 472px)) !important;
+    max-width: calc(100vw - 472px) !important;
+  }
+
+  html:root body:has(.vault-drawer-overlay):has(.assistant-panel) .cookie-consent-banner,
+  html:root body:has(.vault-drawer-overlay):has(.assistant-panel) .auth-layout .cookie-consent-banner {
+    width: min(760px, calc(100vw - 552px)) !important;
+    max-width: calc(100vw - 552px) !important;
   }
 }

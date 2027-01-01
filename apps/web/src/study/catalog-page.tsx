@@ -117,10 +117,10 @@ export function Catalog() {
   const selected = languages.includes(language) ? language : languages[0];
   const searchPlaceholder =
     locale === "vi"
-      ? "Tìm bài học (Việt, Anh, 中文, Pinyin)..."
+      ? "Tìm bài (VI/EN/中文)"
       : locale === "zh"
-        ? "搜索课程（中文 / Pinyin / EN / VI）..."
-        : "Search lessons (VI, EN, 中文, Pinyin)...";
+        ? "搜索课程（中/英/越）"
+        : "Search (VI/EN/中文)";
   const studyHitLabel =
     locale === "vi" ? "Học ngay" : locale === "zh" ? "开始学习" : "Study";
 

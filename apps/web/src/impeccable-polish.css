@@ -6310,14 +6310,14 @@ html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-
 html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-pull-cord-btn:focus,
 html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-pull-cord-btn:focus-visible,
 html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-pull-cord-btn[data-armed="true"] {
-  top: calc(100% - 4px) !important;
+  top: calc(100% - 5px) !important;
   left: 50% !important;
   transform: translate(-50%, 0) !important;
   width: 28px !important;
   min-width: 28px !important;
   max-width: 28px !important;
-  height: 26px !important;
-  min-height: 26px !important;
+  height: 32px !important;
+  min-height: 32px !important;
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
