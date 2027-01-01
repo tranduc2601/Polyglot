@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { advisoryLock, type Database, type SqlClient } from "./database.js";
 import { withDistributedLock } from "./concurrency.js";
-import { AppError, sha256Json } from "./security.js";
+import { AppError, hashJson } from "./security.js";
 
 const IDEMPOTENCY_KEY_RE = /^[\x21-\x7e]{1,128}$/;
 
@@ -75,7 +75,7 @@ export async function executeIdempotent<T>(
   if (!validKey) {
     throw new AppError(400, "INVALID_INPUT", "Missing idempotency key.");
   }
-  const requestHash = sha256Json(input.payload);
+  const requestHash = hashJson(input.payload);
   const ttlSeconds = Math.max(60, Math.min(7 * 86400, input.ttlSeconds ?? 86400));
   const targetStatus = input.statusCode ?? 200;
 
@@ -160,7 +160,7 @@ export async function executeExternalIdempotent<T>(
   if (!validKey) {
     throw new AppError(400, "INVALID_INPUT", "Missing idempotency key.");
   }
-  const requestHash = sha256Json(input.payload);
+  const requestHash = hashJson(input.payload);
   const ttlSeconds = Math.max(60, Math.min(7 * 86400, input.ttlSeconds ?? 86400));
   const targetStatus = input.statusCode ?? 200;
 

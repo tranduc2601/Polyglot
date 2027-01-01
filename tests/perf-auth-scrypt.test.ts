@@ -218,40 +218,38 @@ test("perf-scrypt: concurrent scrypt burst obeys FIFO semaphore without starving
 
   let peakActive = 0;
   let peakQueued = 0;
-  const sampler = setInterval(() => {
+  const sampleStats = () => {
     const s = getScryptLimiterStats();
     if (s.active > peakActive) peakActive = s.active;
     if (s.queued > peakQueued) peakQueued = s.queued;
-  }, 2);
+  };
 
   const pkgPath = resolve("package.json");
-  const fsLatencies: number[] = [];
-  const wallStart = performance.now();
-  let hashes: string[] = [];
-  try {
-    const scryptTasks = Array.from({ length: 8 }, (_, idx) =>
-      hashPassword(`SemaphoreBurst#${idx}-2026!`),
-    );
-    const immediateStats = getScryptLimiterStats();
-    if (immediateStats.active > peakActive) peakActive = immediateStats.active;
-    if (immediateStats.queued > peakQueued) peakQueued = immediateStats.queued;
+  let scryptCompleted = 0;
+  let fsCompletedDuringBurst = 0;
+  const scryptTasks = Array.from({ length: 8 }, (_, idx) =>
+    hashPassword(`SemaphoreBurst#${idx}-2026!`).then((hashed) => {
+      scryptCompleted += 1;
+      sampleStats();
+      return hashed;
+    }),
+  );
+  sampleStats();
 
-    const fsTasks = Array.from({ length: 12 }, async () => {
-      const t0 = performance.now();
-      const raw = await readFile(pkgPath, "utf8");
-      assert.ok(raw.includes("polyglot-platform"));
-      fsLatencies.push(performance.now() - t0);
-    });
+  const fsTasks = Array.from({ length: 12 }, async () => {
+    sampleStats();
+    const raw = await readFile(pkgPath, "utf8");
+    assert.ok(raw.includes("polyglot-platform"));
+    if (scryptCompleted < scryptTasks.length) {
+      fsCompletedDuringBurst += 1;
+    }
+    sampleStats();
+  });
 
-    const [resolvedHashes] = await Promise.all([
-      Promise.all(scryptTasks),
-      Promise.all(fsTasks),
-    ]);
-    hashes = resolvedHashes;
-  } finally {
-    clearInterval(sampler);
-  }
-  const totalBurstMs = performance.now() - wallStart;
+  const [hashes] = await Promise.all([
+    Promise.all(scryptTasks),
+    Promise.all(fsTasks),
+  ]);
 
   assert.ok(peakActive <= expectedLimit, `peakActive ${peakActive} exceeded limit ${expectedLimit}`);
   assert.ok(peakQueued >= 1, `expected queueing under 8-way burst, got peakQueued=${peakQueued}`);
@@ -262,10 +260,8 @@ test("perf-scrypt: concurrent scrypt burst obeys FIFO semaphore without starving
     assert.equal(await checkPassword(`SemaphoreBurst#${i}-2026!`, hashes[i]!), true);
   }
 
-  const sortedFs = [...fsLatencies].sort((a, b) => a - b);
-  const fsP95 = sortedFs[Math.min(sortedFs.length - 1, Math.ceil(sortedFs.length * 0.95) - 1)]!;
   assert.ok(
-    fsP95 < totalBurstMs * 0.75,
-    `parallel FS p95 (${fsP95.toFixed(2)}ms) should stay well below full scrypt burst (${totalBurstMs.toFixed(2)}ms)`,
+    fsCompletedDuringBurst >= 6,
+    `expected >= 6 parallel FS reads to finish before full scrypt burst ended, got ${fsCompletedDuringBurst}`,
   );
 });

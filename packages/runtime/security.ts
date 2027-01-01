@@ -10,8 +10,6 @@ export function hashJson(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
-export const sha256Json = hashJson;
-
 export interface Principal {
   userId: string;
   role: "learner" | "editor" | "admin";

@@ -138,14 +138,30 @@ html:root:root:root:root:root[data-theme="dark"]:not([data-presentation-mode="ci
   opacity: var(--lamp-light, 0);
   pointer-events: none;
   background: radial-gradient(
-    ellipse 38% 52% at 50% 10%,
-    rgba(253, 251, 247, 0.24) 0%,
-    rgba(248, 250, 252, 0.12) 26%,
-    rgba(226, 232, 240, 0.045) 48%,
-    rgba(226, 232, 240, 0) 68%,
+    ellipse 42% 34% at 50% 56%,
+    rgba(253, 251, 247, 0.14) 0%,
+    rgba(248, 250, 252, 0.065) 36%,
+    rgba(226, 232, 240, 0) 70%,
     rgba(15, 23, 42, 0) 100%
   );
   transition: opacity 240ms ease;
+}
+
+.auth-lamp-cone-svg {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1200px;
+  height: 820px;
+  overflow: visible;
+  pointer-events: none;
+  opacity: var(--lamp-light, 0);
+  transition: opacity 240ms ease;
+}
+
+.auth-hanging-lamp-layer.is-retracted .auth-lamp-cone-svg {
+  opacity: 0;
 }
 
 .auth-book-spread[data-auth-spread="basic"] {
@@ -1929,7 +1945,8 @@ html:root:root:root:root:root body .auth-layout[data-auth-mode="basic"],
     transform: none !important;
   }
 
-.auth-lamp-spotlight {
+.auth-lamp-spotlight,
+.auth-lamp-cone-svg {
     transition: none !important;
   }
 }

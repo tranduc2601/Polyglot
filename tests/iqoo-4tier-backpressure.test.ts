@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
 import { PGlite } from "@electric-sql/pglite";
 import Fastify from "fastify";
 import { installGatewayShield } from "../apps/gateway/shield.js";
@@ -236,7 +236,7 @@ test("4-tier database: buildPgPoolConfig honors DB_STATEMENT_TIMEOUT_MS, DB_IDLE
   }
 });
 
-test("4-tier combined server: static/immutable cache headers for edge proxy, private /api routes no-store, and zero idle DB polling", async () => {
+test("4-tier combined server: static/immutable cache headers for edge proxy, private /api routes no-store, and zero idle DB polling", async (t) => {
   const webDir = await mkdtemp(join(tmpdir(), "polyglot-iqoo-4tier-web-"));
   await mkdir(join(webDir, "assets"), { recursive: true });
   await mkdir(join(webDir, "fonts"), { recursive: true });
@@ -298,7 +298,12 @@ test("4-tier combined server: static/immutable cache headers for edge proxy, pri
       return origExec.apply(this, args as Parameters<PGlite["exec"]>);
     } as PGlite["exec"];
 
-    await delay(1200);
+    t.mock.timers.enable();
+    try {
+      t.mock.timers.tick(1200);
+    } finally {
+      t.mock.timers.reset();
+    }
     assert.equal(idleDbCalls, 0, "Zero unsolicited background DB queries may fire while idle");
 
     PGlite.prototype.query = origQuery;
@@ -363,7 +368,7 @@ test("4-tier combined server: static/immutable cache headers for edge proxy, pri
       headers: { "content-type": "application/json", origin },
       body: JSON.stringify({
         name: "Edge Tester",
-        email: `edge-${Date.now()}@example.com`,
+        email: `edge-${randomUUID()}@example.com`,
         password,
         dateOfBirth: "2000-01-15",
         uiLocale: "vi",

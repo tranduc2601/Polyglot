@@ -1,7 +1,6 @@
 # Existing architectural debt suppressed by `deslop-please --allow`.
 # Fixing an entry here never fails CI; new issues not listed here fail.
 shallow-module polyglot-platform/packages/contracts
-time-in-test polyglot-platform/tests/agy-lifecycle-hooks.test/runCommandHook
 time-in-test polyglot-platform/tests/e2e/course-checkpoint-fixture.spec/setup
 time-in-test polyglot-platform/tests/e2e/learning-tools.spec/openWorkshop
 time-in-test polyglot-platform/tests/e2e/media-native-recording.spec/setup
@@ -12,15 +11,11 @@ time-in-test polyglot-platform/tests/e2e/unit-work.spec/setup
 time-in-test polyglot-platform/tests/fixtures/media/recorded-audio/measureRecordedAudio
 time-in-test polyglot-platform/tests/fixtures/media/recorded-video/analyzeRecordedVideo
 time-in-test polyglot-platform/tests/fixtures/media/recorded-video/measureRecordedVideo
-time-in-test polyglot-platform/tests/multi-replica-redis.test/startMockRespServer
 time-in-test polyglot-platform/tests/native/checkpoint-upgrade-race/bounded
 time-in-test polyglot-platform/tests/native/curriculum-upgrade-races/bounded
 time-in-test polyglot-platform/tests/native/media-browser/headroom
 time-in-test polyglot-platform/tests/native/mock-state-races/snapshot
 time-in-test polyglot-platform/tests/native/mock-state-races/until
-time-in-test polyglot-platform/tests/perf-deploy-graceful-p0.test/raceTimeout
-time-in-test tests/aeo-geo-95-content-hub.test.ts
-time-in-test tests/auth-startup-regression.test.ts
 time-in-test tests/caption-providers.test.ts
 time-in-test tests/community-v5a.test.ts
 time-in-test tests/daily-study-plan.test.ts
@@ -40,10 +35,7 @@ time-in-test tests/e2e/request-order.spec.ts
 time-in-test tests/exam-observer.test.ts
 time-in-test tests/fixtures/media/audit.js
 time-in-test tests/gateway-shield.test.ts
-time-in-test tests/iqoo-4tier-backpressure.test.ts
-time-in-test tests/lesson-reading-ux-regression.test.ts
 time-in-test tests/media-ice.test.ts
-time-in-test tests/multi-replica-redis.test.ts
 time-in-test tests/native/assessment-choice-layout.mts
 time-in-test tests/native/assessment-fullscreen-gate.mts
 time-in-test tests/native/assessment-layout-parity.mjs
@@ -62,15 +54,11 @@ time-in-test tests/native/room-captions.mts
 time-in-test tests/native/speaking-provider-policy.mts
 time-in-test tests/native/tutor-curriculum-context.mts
 time-in-test tests/native/tutor-provider-policy.mts
-time-in-test tests/perf-auth-scrypt.test.ts
-time-in-test tests/perf-deploy-graceful-p0.test.ts
-time-in-test tests/perf-fastify-serialization.test.ts
 time-in-test tests/placement-deadline.test.ts
 time-in-test tests/pronunciation-production.test.ts
 time-in-test tests/queue-81-matchmaking-safety.test.ts
 time-in-test tests/room-call.test.ts
 time-in-test tests/room-recording-graph.test.ts
-time-in-test tests/sec-sessionproof-and-caps.test.ts
 time-in-test tests/speaking-provider-policy.test.ts
 time-in-test tests/streak-timezone.test.ts
 time-in-test tests/study-calendar.test.ts
@@ -80,5 +68,3 @@ time-in-test tests/tutor-provider-policy.test.ts
 time-in-test tests/tutor-relevance.test.ts
 time-in-test tests/tutor-response-integrity.test.ts
 time-in-test tests/v5b-matchmaking-status.test.ts
-time-in-test tests/wave2-redteam-adversarial.test.ts
-time-in-test tests/world-class-superwave.test.ts

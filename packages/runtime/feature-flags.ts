@@ -23,13 +23,6 @@ const DEFAULT_FLAGS: Record<FeatureFlagName, FeatureFlagConfig> = {
   chaos_fault_injection: { enabled: false, rolloutPercent: 0, killSwitch: true },
 };
 
-export const PUBLIC_CLIENT_FLAGS: readonly FeatureFlagName[] = [
-  "cinematic_3d",
-  "community_matchmaking",
-  "local_ai_tutor",
-  "local_speech",
-];
-
 /** Deterministic `0..99` bucket using SHA-256 so percentage rollouts stay sticky per user. */
 export function deterministicBucket(flag: FeatureFlagName, subjectId: string): number {
   const digest = createHash("sha256").update(`${flag}:${subjectId}`).digest();
@@ -149,9 +142,9 @@ export function createFeatureFlags(options: {
     subjectId?: string,
     includeInternal = false,
   ): Promise<Record<string, boolean>> {
-    const names = includeInternal
-      ? (Object.keys(DEFAULT_FLAGS) as FeatureFlagName[])
-      : PUBLIC_CLIENT_FLAGS;
+    const names = (Object.keys(DEFAULT_FLAGS) as FeatureFlagName[]).filter(
+      (flag) => includeInternal || flag !== "chaos_fault_injection",
+    );
     const pairs = await Promise.all(
       names.map(async (flag) => [flag, await isEnabled(flag, subjectId)] as const),
     );

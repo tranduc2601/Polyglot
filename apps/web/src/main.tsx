@@ -1077,8 +1077,28 @@ function App() {
   useEffect(() => {
     const shell = document.getElementById("auth-mobile-cold-shell");
     if (!shell) return;
-    const id = requestAnimationFrame(() => shell.remove());
-    return () => cancelAnimationFrame(id);
+    let frameId = 0;
+    let innerId = 0;
+    let waits = 0;
+    const scheduleRemove = () => {
+      const hasFcp =
+        typeof performance !== "undefined" &&
+        typeof performance.getEntriesByType === "function" &&
+        performance.getEntriesByType("paint").some((entry) => entry.name === "first-contentful-paint");
+      if (!hasFcp && waits < 30) {
+        waits += 1;
+        frameId = requestAnimationFrame(scheduleRemove);
+        return;
+      }
+      frameId = requestAnimationFrame(() => {
+        innerId = requestAnimationFrame(() => shell.remove());
+      });
+    };
+    frameId = requestAnimationFrame(scheduleRemove);
+    return () => {
+      cancelAnimationFrame(frameId);
+      if (innerId) cancelAnimationFrame(innerId);
+    };
   }, []);
   useEffect(() => installClientErrorListeners(), []);
   useEffect(() => {

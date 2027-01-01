@@ -109,7 +109,7 @@ test("Super-Wave 9: Runtime exposes Server-Timing, x-request-id & Prometheus met
   }
 });
 
-test("Super-Wave 9: Gateway compresses JSON (>=2KB), emits ETag/304, and trips circuit breaker after 5 upstream 503s", async () => {
+test("Super-Wave 9: Gateway compresses JSON (>=2KB), emits ETag/304, and trips circuit breaker after 5 upstream 503s", async (t) => {
   const secret = "superwave-9-gateway-secret-32chars!";
   const bigCatalog = Array.from({ length: 40 }, (_, i) => ({
     id: `c-${i}`,
@@ -144,6 +144,8 @@ test("Super-Wave 9: Gateway compresses JSON (>=2KB), emits ETag/304, and trips c
     breakerCooldownMs: 60,
   });
 
+  let fakePerfMs = 1000;
+  t.mock.method(globalThis.performance, "now", () => fakePerfMs);
   try {
     // 1. Brotli compression + ETag generation
     const brRes = await gateway.inject({
@@ -191,8 +193,7 @@ test("Super-Wave 9: Gateway compresses JSON (>=2KB), emits ETag/304, and trips c
     assert.equal(failFast.json().error.code, "SERVICE_UNAVAILABLE");
     assert.equal(upstreamHits - hitsBeforeOutage, 5, "Open breaker must short-circuit upstream fetch");
 
-    // Wait cooldown and restore service -> succeeds & resets breaker
-    await new Promise((r) => setTimeout(r, 80));
+    fakePerfMs += 120;
     forceUnavailable = false;
     const recovered = await gateway.inject({ method: "GET", url: "/api/v1/courses" });
     assert.equal(recovered.statusCode, 200);

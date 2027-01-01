@@ -144,7 +144,7 @@ test("SampleText unified renderer preserves DialogueLine, SpeakerBadge, and Piny
   assert.doesNotMatch(enPlayingHtml, />Linh:/);
 });
 
-test("assignSpeakerVoiceProfiles and playDialogueSpeech strip speaker labels and assign distinct voices per speaker", () => {
+test("assignSpeakerVoiceProfiles and playDialogueSpeech strip speaker labels and assign distinct voices per speaker", (t) => {
   const enLesson = curriculumLessons.find((l) => l.id === "en-a1-01")!;
   const turns = parseDialogueTurns(enLesson.text);
   const mockVoices = [
@@ -178,7 +178,6 @@ test("assignSpeakerVoiceProfiles and playDialogueSpeech strip speaker labels and
   const spoken: { text: string; voice: string | null; pitch: number; rate: number }[] = [];
   const prevWindow = (globalThis as Record<string, unknown>).window;
   const prevUtterance = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
-  const prevSetTimeout = globalThis.setTimeout;
 
   class MockUtterance {
     text: string;
@@ -194,11 +193,8 @@ test("assignSpeakerVoiceProfiles and playDialogueSpeech strip speaker labels and
     }
   }
 
+  t.mock.timers.enable();
   (globalThis as Record<string, unknown>).SpeechSynthesisUtterance = MockUtterance;
-  (globalThis as Record<string, unknown>).setTimeout = ((fn: () => void) => {
-    fn();
-    return 0 as unknown as ReturnType<typeof setTimeout>;
-  }) as typeof setTimeout;
   (globalThis as Record<string, unknown>).window = {
     speechSynthesis: {
       cancel: () => {},
@@ -226,6 +222,9 @@ test("assignSpeakerVoiceProfiles and playDialogueSpeech strip speaker labels and
       undefined,
       { rate: 1 },
     );
+    for (let step = 0; step < 32 && !ended; step += 1) {
+      t.mock.timers.tick(500);
+    }
     assert.equal(ended, true);
     assert.ok(spoken.length >= 6);
     for (const item of spoken) {
@@ -237,7 +236,7 @@ test("assignSpeakerVoiceProfiles and playDialogueSpeech strip speaker labels and
     assert.ok(distinctPitches.size >= 3);
     cancel();
   } finally {
-    globalThis.setTimeout = prevSetTimeout;
+    t.mock.timers.reset();
     if (prevWindow === undefined) {
       delete (globalThis as Record<string, unknown>).window;
     } else {
@@ -345,7 +344,7 @@ test("playDialogueSpeech falls back immediately when target-locale OS voices are
   }
 });
 
-test("playDialogueSpeech watchdog falls back when onstart stalls and delays cancel+speak when busy", async () => {
+test("playDialogueSpeech watchdog falls back when onstart stalls and delays cancel+speak when busy", async (t) => {
   const zhVoices = [{ name: "Microsoft Huihui - Chinese (Simplified)", lang: "zh-CN" }];
   const prevWindow = (globalThis as Record<string, unknown>).window;
   const prevUtterance = (globalThis as Record<string, unknown>).SpeechSynthesisUtterance;
@@ -386,6 +385,7 @@ test("playDialogueSpeech watchdog falls back when onstart stalls and delays canc
     },
   };
 
+  t.mock.timers.enable();
   try {
     const cancel = playDialogueSpeech(
       "老师：你好。安：我叫安。",
@@ -398,13 +398,15 @@ test("playDialogueSpeech watchdog falls back when onstart stalls and delays canc
     );
     assert.equal(cancelCalled, 1);
     assert.equal(speakCalled, 0);
-    await new Promise((resolve) => setTimeout(resolve, 140));
+    t.mock.timers.tick(60);
+    t.mock.timers.tick(60);
     assert.equal(resumeCalled, 1);
     assert.equal(speakCalled, 1);
     assert.equal(errorCalled, 1);
     assert.equal(cancelCalled, 2);
     cancel();
   } finally {
+    t.mock.timers.reset();
     if (prevWindow === undefined) {
       delete (globalThis as Record<string, unknown>).window;
     } else {

@@ -561,6 +561,13 @@ test("Probe 5: Vault concurrency bulkhead rejects excess with 503 Retry-After an
   const app = createService("learning-vault-rt");
   authorizeRequests(app, SECRET, async (p) => p);
   const pendingResolvers: Array<() => void> = [];
+  const pendingWaiters: Array<{ target: number; done: () => void }> = [];
+  const waitForPending = (target: number) =>
+    pendingResolvers.length >= target
+      ? Promise.resolve()
+      : new Promise<void>((done) => {
+          pendingWaiters.push({ target, done });
+        });
 
   registerVaultRoutes(
     app,
@@ -569,6 +576,11 @@ test("Probe 5: Vault concurrency bulkhead rejects excess with 503 Retry-After an
       search: async () => {
         await new Promise<void>((resolve) => {
           pendingResolvers.push(resolve);
+          for (let i = pendingWaiters.length - 1; i >= 0; i -= 1) {
+            if (pendingResolvers.length >= pendingWaiters[i]!.target) {
+              pendingWaiters.splice(i, 1)[0]!.done();
+            }
+          }
         });
         return {
           items: [],
@@ -600,7 +612,7 @@ test("Probe 5: Vault concurrency bulkhead rejects excess with 503 Retry-After an
       }).catch(() => null),
     );
 
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await waitForPending(4);
 
     const excess = await fetch(`${baseUrl}/v1/vault?q=excess`, {
       headers: { authorization: authHeader(makePrincipal("learner")) },
@@ -612,18 +624,20 @@ test("Probe 5: Vault concurrency bulkhead rejects excess with 503 Retry-After an
 
     controllers[0]!.abort();
     controllers[1]!.abort();
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await Promise.all([slowRequests[0], slowRequests[1]]);
 
-    for (const resolve of pendingResolvers) resolve();
+    while (pendingResolvers.length > 0) {
+      pendingResolvers.shift()!();
+    }
     await Promise.all(slowRequests);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await new Promise<void>((resolve) => setImmediate(resolve));
 
     const recoveryPromises = Array.from({ length: 4 }, (_, i) =>
       fetch(`${baseUrl}/v1/vault?q=recover-${i}`, {
         headers: { authorization: authHeader(makePrincipal("learner")) },
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await waitForPending(4);
     while (pendingResolvers.length > 0) {
       pendingResolvers.shift()!();
     }
@@ -641,6 +655,20 @@ test("Probe 6: Gateway SSE abrupt socket aborts clean up slots and upstream 503 
   let sseMode: "stream" | "503" = "stream";
   let upstreamAborts = 0;
   let upstreamSseOpen = 0;
+  const openWaiters: Array<{ target: number; done: () => void }> = [];
+  const abortWaiters: Array<{ target: number; done: () => void }> = [];
+  const waitForOpen = (target: number) =>
+    upstreamSseOpen >= target
+      ? Promise.resolve()
+      : new Promise<void>((done) => {
+          openWaiters.push({ target, done });
+        });
+  const waitForAborts = (target: number) =>
+    upstreamAborts >= target
+      ? Promise.resolve()
+      : new Promise<void>((done) => {
+          abortWaiters.push({ target, done });
+        });
 
   const identity = await listenHttp((req, res) => {
     if (req.url === "/health/ready") {
@@ -689,19 +717,25 @@ test("Probe 6: Gateway SSE abrupt socket aborts clean up slots and upstream 503 
         return;
       }
       upstreamSseOpen++;
+      for (let i = openWaiters.length - 1; i >= 0; i -= 1) {
+        if (upstreamSseOpen >= openWaiters[i]!.target) {
+          openWaiters.splice(i, 1)[0]!.done();
+        }
+      }
       res.writeHead(200, {
         "content-type": "text/event-stream",
         "cache-control": "no-cache",
         connection: "keep-alive",
       });
       res.write("data: {\"ok\":true}\n\n");
-      const iv = setInterval(() => {
-        if (!res.destroyed && !res.writableEnded) res.write(": keepalive\n\n");
-      }, 200);
       req.on("close", () => {
-        clearInterval(iv);
         upstreamSseOpen = Math.max(0, upstreamSseOpen - 1);
         upstreamAborts++;
+        for (let i = abortWaiters.length - 1; i >= 0; i -= 1) {
+          if (upstreamAborts >= abortWaiters[i]!.target) {
+            abortWaiters.splice(i, 1)[0]!.done();
+          }
+        }
       });
       return;
     }
@@ -732,7 +766,7 @@ test("Probe 6: Gateway SSE abrupt socket aborts clean up slots and upstream 503 
         }).catch(() => {}),
       );
 
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await waitForOpen(6);
       const [coursesRes, rankingsRes] = await Promise.all([
         fetch(`${baseUrl}/api/v1/courses`),
         fetch(`${baseUrl}/api/v1/rankings`, { headers: { cookie: "polyglot_session=sse-token" } }),
@@ -742,7 +776,7 @@ test("Probe 6: Gateway SSE abrupt socket aborts clean up slots and upstream 503 
 
       for (const ctrl of controllers) ctrl.abort();
       await Promise.all(streams);
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      await waitForAborts(6);
 
       assert.ok(upstreamAborts >= 6, `Expected >=6 upstream SSE aborts, got ${upstreamAborts}`);
       assert.equal(upstreamSseOpen, 0, `Expected 0 open upstream SSE streams, got ${upstreamSseOpen}`);
@@ -776,7 +810,7 @@ test("Probe 6: Gateway SSE abrupt socket aborts clean up slots and upstream 503 
   }
 });
 
-test("Probe 7: Per-lane circuit breaker isolates learning:heavy from learning:light and recovers half-open to closed", async () => {
+test("Probe 7: Per-lane circuit breaker isolates learning:heavy from learning:light and recovers half-open to closed", async (t) => {
   let heavyFail = true;
   const identity = await listenHttp((req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
@@ -804,6 +838,8 @@ test("Probe 7: Per-lane circuit breaker isolates learning:heavy from learning:li
     breakerCooldownMs: 120,
   });
 
+  let fakePerfMs = 1000;
+  t.mock.method(globalThis.performance, "now", () => fakePerfMs);
   try {
     for (let i = 0; i < 5; i++) {
       const r = await gateway.inject({ method: "GET", url: "/api/v1/lessons/search?q=trip" });
@@ -816,7 +852,7 @@ test("Probe 7: Per-lane circuit breaker isolates learning:heavy from learning:li
     const lightCheck = await gateway.inject({ method: "GET", url: "/api/v1/courses" });
     assert.equal(lightCheck.statusCode, 200, "learning:light must stay 200 while learning:heavy breaker is open");
 
-    await new Promise((resolve) => setTimeout(resolve, 160));
+    fakePerfMs += 200;
     heavyFail = false;
 
     const halfOpenProbe = await gateway.inject({ method: "GET", url: "/api/v1/lessons/search?q=recover" });
@@ -945,8 +981,14 @@ test("Probe 9: GET /v1/analytics/study boundary rangeDays params and strict age 
       "INSERT INTO learning_streak_accounts(user_id, timezone, revision) VALUES ($1, 'UTC', 0) ON CONFLICT DO NOTHING",
       [learner.userId],
     );
-    const oldDay = new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10);
-    const recentDay = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+    const dayRow = (
+      await db.query<{ old_day: string; recent_day: string }>(
+        `SELECT to_char((now() - interval '45 days') AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS old_day,
+                to_char((now() - interval '2 days') AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS recent_day`,
+      )
+    ).rows[0]!;
+    const oldDay = dayRow.old_day;
+    const recentDay = dayRow.recent_day;
     await db.query(
       `INSERT INTO learning_streak_events(user_id, kind, source_id, server_time, timezone, credit_day)
        VALUES ($1, 'lesson', $2, now() - interval '45 days', 'UTC', $3),

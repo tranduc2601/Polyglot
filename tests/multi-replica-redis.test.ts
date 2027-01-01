@@ -3,7 +3,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import net from "node:net";
 import { test } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { createGatewayApp } from "../apps/gateway/app.js";
 import {
   registerRoomCaptions,
@@ -143,7 +142,7 @@ async function startMockRespServer(): Promise<MockRespServer> {
   let clockOffsetMs = 0;
   let failAll = false;
 
-  const nowMs = () => Date.now() + clockOffsetMs;
+  const nowMs = () => 1_767_225_600_000 + clockOffsetMs;
 
   function purgeIfExpired(key: string): void {
     const exp = expiresAt.get(key);
@@ -834,7 +833,7 @@ test("Multi-Replica 2: two createRealtimeHub instances sharing RedisRealtimeAdap
       afterSeq: 2,
       timeoutMs: 2000,
     });
-    await pause(30);
+    await new Promise<void>((resolve) => setImmediate(resolve));
     const ev3 = await hubA.broadcast(channel, "room_message", { text: "third" });
     assert.equal(ev3.seq, 3);
     const delivered = await waitPodB;
@@ -846,20 +845,35 @@ test("Multi-Replica 2: two createRealtimeHub instances sharing RedisRealtimeAdap
       status: number;
       headers: Record<string, string | string[] | undefined>;
       chunks: string[];
+      waitForText: (needle: string) => Promise<void>;
       abort: () => void;
     }>((resolve, reject) => {
       const req = httpRequest(`${sseUrl}/events?after=2`, { timeout: 3000 }, (res) => {
         const chunks: string[] = [];
+        const waiters: Array<{ needle: string; done: () => void }> = [];
+        const waitForText = (needle: string) =>
+          chunks.join("").includes(needle)
+            ? Promise.resolve()
+            : new Promise<void>((done) => {
+                waiters.push({ needle, done });
+              });
         res.setEncoding("utf8");
         let resolved = false;
         res.on("data", (chunk: string) => {
           chunks.push(chunk);
+          const joined = chunks.join("");
+          for (let i = waiters.length - 1; i >= 0; i -= 1) {
+            if (joined.includes(waiters[i]!.needle)) {
+              waiters.splice(i, 1)[0]!.done();
+            }
+          }
           if (!resolved) {
             resolved = true;
             resolve({
               status: res.statusCode ?? 0,
               headers: res.headers,
               chunks,
+              waitForText,
               abort: () => req.destroy(),
             });
           }
@@ -877,9 +891,7 @@ test("Multi-Replica 2: two createRealtimeHub instances sharing RedisRealtimeAdap
     assert.match(sseStream.chunks.join(""), /id: 3\nevent: room_message/);
 
     await hubA.broadcast(channel, "chat\r\ninjected", { text: "fourth" });
-    for (let i = 0; i < 40 && !sseStream.chunks.join("").includes("id: 4"); i++) {
-      await pause(20);
-    }
+    await sseStream.waitForText("id: 4");
     const combined = sseStream.chunks.join("");
     assert.match(combined, /id: 4\nevent: chatinjected\ndata: \{"text":"fourth"\}/);
     sseStream.abort();
@@ -929,7 +941,8 @@ test("Multi-Replica 3: two createAppCache instances sharing RedisCacheStore inva
 
     const deletedCount = await cacheA.invalidateTag("courses");
     assert.equal(deletedCount, 1);
-    await pause(30);
+    assert.equal(await redisB.ping(), true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
 
     releaseLoader([{ id: "stale", v: 0 }]);
     const staleReturn = await inflightB;

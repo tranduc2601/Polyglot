@@ -375,7 +375,13 @@ test("PERF-Q05: embedded PGlite exposes real event-loop lag metrics without fals
     await db.close();
   });
 
-  await new Promise((resolve) => setTimeout(resolve, 60));
+  let jsonMetricsRes = await app.inject({ method: "GET", url: "/metrics" });
+  for (let tick = 0; tick < 5000 && (jsonMetricsRes.json().data.runtime.eventLoopLagP99Ms ?? 0) <= 0; tick += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    if (tick % 25 === 0) {
+      jsonMetricsRes = await app.inject({ method: "GET", url: "/metrics" });
+    }
+  }
 
   const pingRes = await app.inject({ method: "GET", url: "/v1/ping" });
   assert.equal(pingRes.statusCode, 200);
@@ -384,7 +390,7 @@ test("PERF-Q05: embedded PGlite exposes real event-loop lag metrics without fals
     /app;dur=\d+\.\d, elp;dur=\d+\.\d/,
   );
 
-  const jsonMetricsRes = await app.inject({ method: "GET", url: "/metrics" });
+  jsonMetricsRes = await app.inject({ method: "GET", url: "/metrics" });
   assert.equal(jsonMetricsRes.statusCode, 200);
   const runtime = jsonMetricsRes.json().data.runtime;
   assert.equal(typeof runtime.eventLoopLagMs, "number");

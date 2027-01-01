@@ -225,7 +225,7 @@ export async function createObservationReviewStore(
         await lockRequest(tx, p, input.requestId);
         const row = (
           await tx.query<CaseRow & { source_hash: string }>(
-            "SELECT * FROM exam_observation_reviews WHERE resource_id=$1 AND user_id=$2 FOR UPDATE",
+            "SELECT resource_id,user_id,source_hash,state,revision,summary,created_at,updated_at FROM exam_observation_reviews WHERE resource_id=$1 AND user_id=$2 FOR UPDATE",
             [id, ownerId],
           )
         ).rows[0];
@@ -271,7 +271,7 @@ export async function createObservationReviewStore(
       return db.transaction(async (tx) => {
         const row = (
           await tx.query<CaseRow>(
-            "SELECT * FROM exam_observation_reviews WHERE resource_id=$1 AND user_id=$2 FOR SHARE",
+            "SELECT resource_id,user_id,source_hash,state,revision,summary,created_at,updated_at FROM exam_observation_reviews WHERE resource_id=$1 AND user_id=$2 FOR SHARE",
             [id, ownerId],
           )
         ).rows[0];

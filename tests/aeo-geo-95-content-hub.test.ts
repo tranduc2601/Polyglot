@@ -338,12 +338,10 @@ test("AEO-GEO-95-03: SSR hub serves /contact, unique guide openings, E-E-A-T, ta
       }
     }
 
-    const tCold0 = performance.now();
     const brRes1 = await rawHttpGet(`${server.url}/guides/methodology`, {
       "accept-encoding": "br",
       host: "alpha.polyglot.example",
     });
-    const coldMs = performance.now() - tCold0;
     assert.equal(brRes1.status, 200);
     assert.equal(brRes1.headers["content-encoding"], "br");
     assert.match(String(brRes1.headers["vary"] ?? ""), /accept-encoding/i);
@@ -352,16 +350,14 @@ test("AEO-GEO-95-03: SSR hub serves /contact, unique guide openings, E-E-A-T, ta
     assert.ok(brText1.includes(originA), "originA response must contain originA canonical");
     assert.equal(brText1.includes(originB), false, "originA response must not leak originB");
 
-    const tWarm0 = performance.now();
     const brRes2 = await rawHttpGet(`${server.url}/guides/methodology`, {
       "accept-encoding": "br",
       host: "alpha.polyglot.example",
     });
-    const warmMs = performance.now() - tWarm0;
     assert.equal(brRes2.status, 200);
     assert.equal(brRes2.headers["content-encoding"], "br");
     assert.deepEqual(brRes2.body, brRes1.body, "warm cached br response must be byte-identical");
-    assert.ok(warmMs <= coldMs + 25, `warm response (${warmMs.toFixed(2)}ms) should stay fast vs cold (${coldMs.toFixed(2)}ms)`);
+    assert.equal(brRes2.headers["etag"], brRes1.headers["etag"]);
 
     const notModRes = await rawHttpGet(`${server.url}/guides/methodology`, {
       "accept-encoding": "br",
@@ -661,7 +657,7 @@ test("AEO-GEO-PASS2-03: /rss.xml, /humans.txt, /.well-known/security.txt, IndexN
   assert.ok(payload.urlList.includes(`${origin}/contact`));
 });
 
-test("AEO-GEO-PASS2-04: createReadinessCoalescer dedupes concurrent probes, caches fresh ready state, avoids false 1.5s timeout, and returns failure when upstream truly fails", async () => {
+test("AEO-GEO-PASS2-04: createReadinessCoalescer dedupes concurrent probes, caches fresh ready state, avoids false 1.5s timeout, and returns failure when upstream truly fails", async (t) => {
   const mod = combinedServer as unknown as {
     createReadinessCoalescer?: (
       probe: () => Promise<void>,
@@ -670,36 +666,57 @@ test("AEO-GEO-PASS2-04: createReadinessCoalescer dedupes concurrent probes, cach
   };
   assert.equal(typeof mod.createReadinessCoalescer, "function", "serve-combined.ts must export createReadinessCoalescer");
 
-  let calls = 0;
-  let shouldFail = false;
-  let delayMs = 20;
-  const check = mod.createReadinessCoalescer!(
-    async () => {
-      calls += 1;
-      await new Promise((r) => setTimeout(r, delayMs));
-      if (shouldFail) throw new Error("upstream down");
-    },
-    { ttlMs: 200, timeoutMs: 300 },
-  );
+  t.mock.timers.enable({ apis: ["Date"], now: 1_767_225_600_000 });
+  try {
+    let calls = 0;
+    let shouldFail = false;
+    let gate: Promise<void> | null = null;
+    let releaseGate!: () => void;
+    const check = mod.createReadinessCoalescer!(
+      async () => {
+        calls += 1;
+        if (gate) await gate;
+        if (shouldFail) throw new Error("upstream down");
+      },
+      { ttlMs: 200, timeoutMs: 300 },
+    );
 
-  const [r1, r2, r3] = await Promise.all([check(), check(), check()]);
-  assert.equal(calls, 1, "concurrent readiness checks must coalesce into 1 probe");
-  assert.equal(r1.ok, true);
-  assert.equal(r2.ok, true);
-  assert.equal(r3.ok, true);
+    gate = new Promise<void>((r) => {
+      releaseGate = r;
+    });
+    const concurrent = Promise.all([check(), check(), check()]);
+    releaseGate();
+    gate = null;
+    const [r1, r2, r3] = await concurrent;
+    assert.equal(calls, 1, "concurrent readiness checks must coalesce into 1 probe");
+    assert.equal(r1.ok, true);
+    assert.equal(r2.ok, true);
+    assert.equal(r3.ok, true);
 
-  const rCached = await check();
-  assert.equal(calls, 1, "fresh TTL window must serve cached ready state");
-  assert.equal(rCached.cached, true);
+    const rCached = await check();
+    assert.equal(calls, 1, "fresh TTL window must serve cached ready state");
+    assert.equal(rCached.cached, true);
 
-  await new Promise((r) => setTimeout(r, 230));
-  shouldFail = true;
-  const rFail = await check();
-  assert.equal(calls, 2, "expired TTL must trigger fresh probe");
-  assert.equal(rFail.ok, false, "real persistent failure must return ok: false");
+    t.mock.timers.tick(230);
+    shouldFail = true;
+    const rFail = await check();
+    assert.equal(calls, 2, "expired TTL must trigger fresh probe");
+    assert.equal(rFail.ok, false, "real persistent failure must return ok: false");
+  } finally {
+    t.mock.timers.reset();
+  }
 
-  delayMs = 500;
-  shouldFail = false;
-  const rTimeout = await check();
-  assert.equal(rTimeout.ok, false, "probe exceeding timeoutMs must return ok: false");
+  t.mock.timers.enable();
+  try {
+    const checkTimeout = mod.createReadinessCoalescer!(
+      () => new Promise<void>(() => {}),
+      { ttlMs: 200, timeoutMs: 300 },
+    );
+    const pendingTimeout = checkTimeout();
+    t.mock.timers.tick(350);
+    const rTimeout = await pendingTimeout;
+    assert.equal(rTimeout.ok, false, "probe exceeding timeoutMs must return ok: false");
+  } finally {
+    t.mock.timers.reset();
+  }
 });

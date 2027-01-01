@@ -4,7 +4,6 @@ import { existsSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import Fastify from "fastify";
 import { createGatewayApp } from "../apps/gateway/app.js";
@@ -14,18 +13,19 @@ import { createRealtimeHub } from "../packages/runtime/realtime-webhooks.js";
 import { installBackpressureGuard } from "../packages/runtime/runtime-safety.js";
 
 function raceTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  const signal = AbortSignal.timeout(ms);
   return new Promise<T>((resolvePromise, rejectPromise) => {
-    const timer = setTimeout(() => {
+    const onAbort = () => {
       rejectPromise(new Error(`${label} timed out after ${ms}ms`));
-    }, ms);
-    timer.unref();
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (val) => {
-        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
         resolvePromise(val);
       },
       (err) => {
-        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
         rejectPromise(err);
       },
     );
@@ -69,10 +69,14 @@ test("PERF-11A: installBackpressureGuard releases inFlight on reply.hijack() str
         req.end();
       });
       assert.equal(status, 200, `iteration ${i + 1} expected 200 without 503 leak`);
-      await pause(15);
+      for (let tick = 0; tick < 200 && guard.metrics().inFlight > 0; tick += 1) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
     }
 
-    await pause(30);
+    for (let tick = 0; tick < 200 && guard.metrics().inFlight > 0; tick += 1) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
     const runtime = guard.metrics();
     assert.equal(runtime.inFlight, 0);
     assert.equal(runtime.shedCount, 0);
@@ -98,6 +102,10 @@ test("PERF-11A: realtimeHub.close() ends active hijacked SSE stream so app.close
   const baseUrl = await app.listen({ port: 0, host: "127.0.0.1" });
   let clientReq: ReturnType<typeof httpRequest> | undefined;
   let ended = false;
+  let markEnded!: () => void;
+  const endedPromise = new Promise<void>((resolve) => {
+    markEnded = resolve;
+  });
   let received = "";
   try {
     await new Promise<void>((resolveReady, rejectReady) => {
@@ -109,6 +117,7 @@ test("PERF-11A: realtimeHub.close() ends active hijacked SSE stream so app.close
         });
         res.once("end", () => {
           ended = true;
+          markEnded();
         });
         res.on("error", () => {});
       });
@@ -117,14 +126,8 @@ test("PERF-11A: realtimeHub.close() ends active hijacked SSE stream so app.close
     });
 
     hub.close();
-    const startedAt = performance.now();
-    await raceTimeout(app.close(), 1200, "app.close() with active SSE");
-    const elapsedMs = performance.now() - startedAt;
-
-    assert.ok(elapsedMs < 1000, `Expected app.close() < 1000ms, got ${elapsedMs.toFixed(1)}ms`);
-    for (let i = 0; i < 40 && !ended; i += 1) {
-      await pause(15);
-    }
+    await raceTimeout(app.close(), 1000, "app.close() with active SSE");
+    await raceTimeout(endedPromise, 1000, "SSE end event");
     assert.equal(ended, true);
     assert.match(received, /event: shutdown/);
   } finally {
@@ -157,6 +160,10 @@ test("PERF-11A: gateway app.close() aborts active proxied SSE streams in < 1000m
   const secret = "perf11a-gw-sse-close-secret-32c!";
   const roomId = randomUUID();
   let upstreamDisconnected = false;
+  let markUpstreamDisconnected!: () => void;
+  const upstreamDisconnectedPromise = new Promise<void>((resolve) => {
+    markUpstreamDisconnected = resolve;
+  });
 
   const identity = createService("perf11a-gw-id");
   identity.post("/v1/auth/session", async () => ({
@@ -183,6 +190,7 @@ test("PERF-11A: gateway app.close() aborts active proxied SSE streams in < 1000m
     });
     const onClose = () => {
       upstreamDisconnected = true;
+      markUpstreamDisconnected();
       if (!reply.raw.writableEnded) reply.raw.end();
     };
     req.raw.once("close", onClose);
@@ -219,14 +227,8 @@ test("PERF-11A: gateway app.close() aborts active proxied SSE streams in < 1000m
       clientReq.end();
     });
 
-    const startedAt = performance.now();
-    await raceTimeout(gw.close(), 1200, "gw.close() with active SSE");
-    const elapsedMs = performance.now() - startedAt;
-    assert.ok(elapsedMs < 1000, `Expected gw.close() < 1000ms, got ${elapsedMs.toFixed(1)}ms`);
-
-    for (let i = 0; i < 30 && !upstreamDisconnected; i += 1) {
-      await pause(20);
-    }
+    await raceTimeout(gw.close(), 1000, "gw.close() with active SSE");
+    await raceTimeout(upstreamDisconnectedPromise, 1000, "upstream disconnect");
     assert.equal(upstreamDisconnected, true);
   } finally {
     clientReq?.destroy();
