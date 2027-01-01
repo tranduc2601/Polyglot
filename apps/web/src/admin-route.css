@@ -1,24 +1,42 @@
 html[data-admin-flat="true"] .cinematic-scene-container,
 html[data-admin-flat="true"] .star-cursor-trail,
+html[data-admin-flat="true"] .star-cursor-trail-canvas,
+html[data-admin-flat="true"] .light-sunbeam-overlay,
 html[data-admin-flat="true"] .earth-canvas-host,
 html[data-admin-flat="true"] .cinematic-backdrop,
-html[data-admin-flat="true"] body::before,
-html[data-admin-flat="true"] body::after {
+html:root[data-admin-flat="true"] body::before,
+html:root[data-admin-flat="true"] body::after,
+html:root[data-admin-flat="true"][data-theme="light"] body::before,
+html:root[data-admin-flat="true"][data-theme="light"] body::after,
+html:root[data-admin-flat="true"][data-theme="dark"] body::before,
+html:root[data-admin-flat="true"][data-theme="dark"] body::after {
   display: none;
+  content: none;
+  background: none;
 }
 
 html[data-admin-flat="true"],
 html[data-admin-flat="true"] body,
-html[data-admin-flat="true"] #root {
+html[data-admin-flat="true"] #root,
+html[data-admin-flat="true"][data-presentation-mode="cinematic"],
+html[data-admin-flat="true"][data-presentation-mode="cinematic"] body,
+html[data-admin-flat="true"][data-presentation-mode="cinematic"] #root,
+html[data-admin-flat="true"][data-presentation-mode="cinematic"][data-theme="light"],
+html[data-admin-flat="true"][data-presentation-mode="cinematic"][data-theme="light"] body {
   background: #f7f6f2;
+  background-color: #f7f6f2;
   background-image: none;
   color: #0f172a;
 }
 
 html[data-admin-flat="true"][data-theme="dark"],
 html[data-admin-flat="true"][data-theme="dark"] body,
-html[data-admin-flat="true"][data-theme="dark"] #root {
+html[data-admin-flat="true"][data-theme="dark"] #root,
+html[data-admin-flat="true"][data-presentation-mode="cinematic"][data-theme="dark"],
+html[data-admin-flat="true"][data-presentation-mode="cinematic"][data-theme="dark"] body,
+html[data-admin-flat="true"][data-presentation-mode="cinematic"][data-theme="dark"] #root {
   background: #0d1117;
+  background-color: #0d1117;
   background-image: none;
   color: #f0f6fc;
 }

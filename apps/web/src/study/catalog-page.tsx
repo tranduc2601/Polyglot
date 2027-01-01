@@ -262,47 +262,65 @@ export function Catalog() {
           .filter((course) => course.language === selected)
           .slice()
           .sort((a, b) => courseLevelRank(a.level) - courseLevelRank(b.level))
-          .map((course) => (
-            <button
-              className="card course-card"
-              data-liquid-glass="card"
-              aria-label={text(course.title, locale)}
-              key={course.id}
-              onClick={() => go(`courses/${course.id}`)}
-            >
-              <div className="course-card-head">
-                <span className="course-crest" aria-hidden="true">
-                  <AppIcon
-                    name="book-open"
-                    tone={
-                      course.language === "zh"
-                        ? "rose"
-                        : course.language === "vi"
-                          ? "emerald"
-                          : "sapphire"
-                    }
-                    size={18}
-                  />
-                </span>
-                <Badge>{formatCourseLevelLabel(course.level, locale)}</Badge>
-              </div>
-              <h2>{text(course.title, locale)}</h2>
-              <p>{text(course.description, locale)}</p>
-              <small>
-                {course.lessonCount} {c.lessons}
-              </small>
-              {Array.isArray(enrolled.data) &&
-                enrolled.data.some((e) => e.courseId === course.id) && (
+          .map((course) => {
+            const matchedEnrollment = Array.isArray(enrolled.data)
+              ? enrolled.data.find((e) => e.courseId === course.id)
+              : undefined;
+            const ctaText = matchedEnrollment
+              ? locale === "vi"
+                ? "Tiếp tục học"
+                : locale === "zh"
+                  ? "继续学习"
+                  : "Continue course"
+              : locale === "vi"
+                ? "Mở khóa học"
+                : locale === "zh"
+                  ? "开始学习"
+                  : "Open course";
+            return (
+              <button
+                className="card course-card"
+                data-liquid-glass="card"
+                aria-label={text(course.title, locale)}
+                key={course.id}
+                onClick={() => go(`courses/${course.id}`)}
+              >
+                <div className="course-card-head">
+                  <span className="course-crest" aria-hidden="true">
+                    <AppIcon
+                      name="book-open"
+                      tone={
+                        course.language === "zh"
+                          ? "rose"
+                          : course.language === "vi"
+                            ? "emerald"
+                            : "sapphire"
+                      }
+                      size={18}
+                    />
+                  </span>
+                  <Badge>{formatCourseLevelLabel(course.level, locale)}</Badge>
+                </div>
+                <h2>{text(course.title, locale)}</h2>
+                <p>{text(course.description, locale)}</p>
+                <div className="course-card-footer">
+                  <small>
+                    {course.lessonCount} {c.lessons}
+                  </small>
+                  <span className="course-card-cta" data-testid="course-card-cta">
+                    <span>{ctaText}</span>
+                    <AppIcon name="arrow-right" size={14} aria-hidden="true" />
+                  </span>
+                </div>
+                {matchedEnrollment && (
                   <CourseProgress
-                    completed={
-                      enrolled.data.find((e) => e.courseId === course.id)!
-                        .completedLessons.length
-                    }
+                    completed={matchedEnrollment.completedLessons.length}
                     total={course.lessonCount}
                   />
                 )}
-            </button>
-          ))}
+              </button>
+            );
+          })}
       </div>
       <details className="focus-secondary-drawer catalog-secondary-drawer" data-testid="catalog-secondary-drawer">
         <summary className="clean-details-summary focus-secondary-summary">
