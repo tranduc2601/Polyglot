@@ -27,6 +27,10 @@ import {
   validateServiceSecrets,
 } from "../packages/runtime/secrets.js";
 import { parseTrustedProxyCidrs } from "../packages/runtime/edge-security.js";
+import {
+  AI_NO_TRAIN_ROBOTS_TAG,
+  shouldSendNoAiRobotsTag,
+} from "../packages/runtime/ai-crawler-policy.js";
 import { buildSecurityHeaders } from "../packages/runtime/security-headers.js";
 import { createRedisClientFromEnv } from "../packages/runtime/redis.js";
 import {
@@ -734,6 +738,9 @@ function installStaticWebHandler(
       if (entry.linkHeader) {
         reply.header("link", entry.linkHeader);
       }
+      if (shouldSendNoAiRobotsTag(decodedPath, entry.contentType)) {
+        reply.header("x-robots-tag", AI_NO_TRAIN_ROBOTS_TAG);
+      }
       reply.header("etag", entry.etag);
       appendVaryAcceptEncoding(reply);
       if (matchesIfNoneMatch(request.headers["if-none-match"], entry.etag)) {
@@ -842,6 +849,9 @@ function installStaticWebHandler(
         const ext = extname(realCandidate).toLowerCase();
         const contentType = STATIC_MIME_TYPES[ext] ?? "application/octet-stream";
         reply.header("content-type", contentType);
+        if (shouldSendNoAiRobotsTag(decodedPath, contentType)) {
+          reply.header("x-robots-tag", AI_NO_TRAIN_ROBOTS_TAG);
+        }
         if (
           decodedPath === "/audio/manifest.json" ||
           decodedPath === "/audio-compressed/audio-compressed-manifest.json" ||
