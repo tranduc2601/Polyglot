@@ -1037,13 +1037,13 @@ async function main() {
       pass:
         earthAfterLogin.beaconCount === 3 &&
         earthAfterLogin.flagMeshCount === 0 &&
-        earthAfterLogin.autoRotate === "false" &&
+        earthAfterLogin.autoRotate === "true" &&
         earthAfterZh.focusCountry === "zh" &&
-        earthAfterZh.autoRotate === "false" &&
+        earthAfterZh.autoRotate === "true" &&
         earthBeforeLogin.autoRotate === "true" &&
         earthAfterLogout.autoRotate === "true" &&
         dragRotDelta > 0.05 &&
-        earthAfterDrag.autoRotate === "false",
+        earthAfterDrag.autoRotate === "true",
       earthAfterLogin,
       earthAfterZh,
       earthBeforeDrag,

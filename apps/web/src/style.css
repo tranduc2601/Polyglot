@@ -3089,14 +3089,14 @@ html:root[data-theme="dark"] body .auth-layout > .auth-story > small {
 html:root body .theme-picker-cord-wrap > button.light-pull-cord-btn,
 html:root body .unified-topbar button.light-pull-cord-btn {
   position: absolute !important;
-  top: calc(100% - 2px) !important;
+  top: calc(100% - 5px) !important;
   left: 50% !important;
   transform: translate(-50%, 0) !important;
-  width: 36px !important;
-  min-width: 36px !important;
-  max-width: 36px !important;
-  height: 46px !important;
-  min-height: 46px !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  height: 32px !important;
+  min-height: 32px !important;
   padding: 0 !important;
   margin: 0 !important;
   border: none !important;
@@ -3160,10 +3160,10 @@ html:root body .unified-topbar button.light-pull-cord-btn:active {
 
 html:root body .theme-picker-cord-wrap > button.light-pull-cord-btn .light-pull-cord-svg,
 html:root body .unified-topbar button.light-pull-cord-btn .light-pull-cord-svg {
-  width: 44px !important;
-  height: 58px !important;
-  min-width: 44px !important;
-  min-height: 58px !important;
+  width: 36px !important;
+  height: 40px !important;
+  min-width: 36px !important;
+  min-height: 40px !important;
   overflow: visible !important;
   display: block !important;
   pointer-events: none !important;

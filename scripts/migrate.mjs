@@ -25,6 +25,23 @@ function resolveEnvOrFile(name) {
   return process.env[name]?.trim();
 }
 
+export function resolveServiceDatabaseUrl(service) {
+  const envName = SERVICE_DATABASE_ENV[service];
+  const explicitUrl = envName ? resolveEnvOrFile(envName) : undefined;
+  if (explicitUrl) {
+    return { url: explicitUrl, envVar: envName, sourceEnv: envName };
+  }
+  const directUrl = resolveEnvOrFile("DATABASE_DIRECT_URL");
+  if (directUrl) {
+    return { url: directUrl, envVar: envName, sourceEnv: "DATABASE_DIRECT_URL" };
+  }
+  const sharedUrl = resolveEnvOrFile("DATABASE_URL");
+  if (sharedUrl) {
+    return { url: sharedUrl, envVar: envName, sourceEnv: "DATABASE_URL" };
+  }
+  return { url: undefined, envVar: envName, sourceEnv: undefined };
+}
+
 async function importPlatformModule(relPath) {
   try {
     return await import(`../${relPath}.js`);
@@ -126,13 +143,13 @@ export async function runMigrationsCli(args = process.argv.slice(2)) {
 
   const report = [];
   for (const service of services) {
-    const envName = SERVICE_DATABASE_ENV[service];
-    const url = resolveEnvOrFile(envName);
+    const { url, envVar: envName, sourceEnv } = resolveServiceDatabaseUrl(service);
     if (applyMode) {
       const applied = await applyDomainMigrations(service, url, dataDirArg);
       report.push({
         service,
         envVar: envName,
+        ...(sourceEnv && sourceEnv !== envName ? { sourceEnv } : {}),
         mode: "migrated",
         dbMode: applied.dbMode,
         configured: Boolean(url),
@@ -179,6 +196,7 @@ export async function runMigrationsCli(args = process.argv.slice(2)) {
       report.push({
         service,
         envVar: envName,
+        ...(sourceEnv && sourceEnv !== envName ? { sourceEnv } : {}),
         mode: showStatus ? "status" : dryRun ? "dry-run" : "checked",
         configured: true,
         appliedCount: migrations.length,

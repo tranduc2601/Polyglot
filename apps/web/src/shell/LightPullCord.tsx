@@ -16,8 +16,8 @@ interface VerletNode {
 }
 
 const NODE_COUNT = 8;
-const ANCHOR_Y = 3;
-const SEG_LEN = 2.2;
+const ANCHOR_Y = 2;
+const SEG_LEN = 1.45;
 const REST_END_Y = ANCHOR_Y + (NODE_COUNT - 1) * SEG_LEN;
 const PULL_THRESHOLD = 14;
 const MAX_PULL = 32;
@@ -210,8 +210,8 @@ export const LightPullCord = React.memo(function LightPullCord({
 
       for (let i = 1; i < NODE_COUNT; i++) {
         const n = nodes[i]!;
-        if (n.y < ANCHOR_Y + i * 1.6) {
-          n.y = ANCHOR_Y + i * 1.6;
+        if (n.y < ANCHOR_Y + i * 1.1) {
+          n.y = ANCHOR_Y + i * 1.1;
         }
         if (n.x < -20) n.x = -20;
         if (n.x > 20) n.x = 20;
@@ -471,9 +471,9 @@ export const LightPullCord = React.memo(function LightPullCord({
       }}
     >
       <svg
-        width="44"
-        height="58"
-        viewBox="-22 0 44 58"
+        width="36"
+        height="40"
+        viewBox="-18 0 36 40"
         fill="none"
         className="light-pull-cord-svg"
         aria-hidden="true"
@@ -541,26 +541,26 @@ export const LightPullCord = React.memo(function LightPullCord({
         />
 
         <g ref={tasselRef} transform={`translate(0, ${REST_END_Y.toFixed(2)}) rotate(0)`}>
-          <circle ref={glowRef} cx="0" cy="9.5" r="11.5" fill={`url(#${glowGradId})`} />
-          <ellipse cx="0" cy="0.6" rx="2.9" ry="1.9" fill={collarFill} />
-          <rect x="-3.1" y="1.4" width="6.2" height="2.4" rx="1.1" fill={collarRing} />
+          <circle ref={glowRef} cx="0" cy="7.2" r="9.5" fill={`url(#${glowGradId})`} />
+          <ellipse cx="0" cy="0.5" rx="2.5" ry="1.6" fill={collarFill} />
+          <rect x="-2.6" y="1.2" width="5.2" height="2.0" rx="1.0" fill={collarRing} />
           <path
-            d="M -2.7 3.6 C -5.4 7.6 -6.5 11.4 -5.7 15.0 C -4.2 15.7 -2.7 14.9 -2.0 16.0 C -0.7 16.5 0.7 16.5 2.0 16.0 C 2.7 14.9 4.2 15.7 5.7 15.0 C 6.5 11.4 5.4 7.6 2.7 3.6 Z"
+            d="M -2.3 3.0 C -4.4 6.2 -5.2 9.1 -4.6 11.8 C -3.4 12.4 -2.2 11.8 -1.6 12.6 C -0.6 13.0 0.6 13.0 1.6 12.6 C 2.2 11.8 3.4 12.4 4.6 11.8 C 5.2 9.1 4.4 6.2 2.3 3.0 Z"
             fill={`url(#${tasselGradId})`}
             stroke={darkActive ? "rgba(226, 232, 240, 0.52)" : "rgba(159, 18, 57, 0.36)"}
-            strokeWidth="0.65"
+            strokeWidth="0.6"
           />
           <path
-            d="M -2.2 4.6 C -3.6 8.2 -4.0 11.8 -3.5 14.7 M -0.6 4.4 C -0.9 8.6 -0.8 12.2 -0.6 15.6 M 1.1 4.4 C 1.4 8.6 1.5 12.2 1.2 15.5 M 2.5 4.8 C 3.8 8.3 4.2 11.8 3.7 14.6"
+            d="M -1.8 3.8 C -2.9 6.6 -3.2 9.4 -2.8 11.6 M -0.5 3.6 C -0.7 6.8 -0.6 9.6 -0.5 12.3 M 0.9 3.6 C 1.1 6.8 1.2 9.6 1.0 12.2 M 2.0 3.9 C 3.0 6.7 3.3 9.4 2.9 11.5"
             stroke={fringeStroke}
-            strokeWidth="0.85"
+            strokeWidth="0.8"
             strokeLinecap="round"
             opacity="0.72"
           />
           <path
-            d="M -1.5 5.2 C -2.2 8.2 -2.3 11.4 -1.8 14.0 M 0.3 5.0 C 0.4 8.4 0.4 11.6 0.2 14.4"
+            d="M -1.2 4.2 C -1.8 6.6 -1.9 9.1 -1.5 11.1 M 0.2 4.0 C 0.3 6.7 0.3 9.2 0.2 11.4"
             stroke={fringeHiStroke}
-            strokeWidth="0.85"
+            strokeWidth="0.8"
             strokeLinecap="round"
             opacity="0.82"
           />

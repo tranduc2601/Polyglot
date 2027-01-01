@@ -1826,10 +1826,12 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
 }
 
 @media (min-width: 861px) {
+html:root:root:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"],
 html:root:root:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) {
     padding: 14px 20px 104px !important;
   }
 
+html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-book-spread[data-auth-spread="basic"],
 html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-book-spread[data-auth-spread="basic"] {
     height: min(560px, calc(100dvh - 128px)) !important;
   }
@@ -1964,8 +1966,8 @@ html:root:root:root:root:root:not([data-presentation-mode="cinematic"]) body .au
     flex-direction: column !important;
     justify-content: flex-start !important;
     align-items: center !important;
-    gap: 10px !important;
-    padding: 8px 10px 96px !important;
+    gap: 4px !important;
+    padding: 4px 10px calc(168px + env(safe-area-inset-bottom)) !important;
     height: auto !important;
     max-height: none !important;
     min-height: 100dvh !important;
@@ -2064,8 +2066,9 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
   }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid.auth-mobile-book-shell[data-mobile-book-open="false"] {
-    height: var(--mobile-book-min-h) !important;
-    min-height: var(--mobile-book-min-h) !important;
+    --mobile-book-min-h: 330px !important;
+    height: 330px !important;
+    min-height: 330px !important;
     padding: 0 !important;
     background-color: #162238 !important;
     background-image: none !important;
@@ -2264,7 +2267,7 @@ html:not([data-presentation-mode="cinematic"]) .auth-mobile-hardcover:focus-visi
 
 .auth-mobile-cover-wordmark {
     font-family: "Lora", "Lora Fallback", Georgia, serif;
-    font-size: 2.15rem;
+    font-size: 2.12rem;
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.1;
@@ -2304,8 +2307,8 @@ html:not([data-presentation-mode="cinematic"]) .auth-mobile-ribbons {
     position: relative !important;
     width: 38px !important;
     min-width: 38px !important;
-    height: 36px !important;
-    min-height: 36px !important;
+    height: 28px !important;
+    min-height: 28px !important;
     padding: 0 0 9px 0 !important;
     margin: 0 !important;
     border: 0 !important;
@@ -2332,8 +2335,8 @@ html:not([data-presentation-mode="cinematic"]) .auth-mobile-ribbons {
   }
 
 .auth-mobile-ribbon.is-lower {
-    height: 44px !important;
-    min-height: 44px !important;
+    height: 32px !important;
+    min-height: 32px !important;
   }
 
 .auth-mobile-ribbon.is-inviting {
@@ -2410,7 +2413,7 @@ html:not([data-presentation-mode="cinematic"]) .auth-mobile-cover-guest-wrap {
     display: flex !important;
     justify-content: center;
     width: 100%;
-    margin-top: 50px !important;
+    margin-top: 38px !important;
     padding: 0 12px;
     box-sizing: border-box;
   }
@@ -2421,15 +2424,15 @@ html:not([data-presentation-mode="cinematic"]) .auth-mobile-cover-guest-wrap {
     justify-content: center !important;
     gap: 6px !important;
     margin: 0 !important;
-    padding: 8px 12px !important;
-    min-height: 36px !important;
+    padding: 4px 10px !important;
+    min-height: 30px !important;
     border: 0 !important;
     border-radius: 8px !important;
     background: transparent !important;
     background-color: transparent !important;
     color: #334155 !important;
     font-family: var(--font-sans) !important;
-    font-size: 13.5px !important;
+    font-size: 12.5px !important;
     font-weight: 600 !important;
     line-height: 1.35 !important;
     box-sizing: border-box !important;
@@ -2708,7 +2711,7 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
   }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-cover-guest-wrap {
-    margin-top: 26px !important;
+    margin-top: 38px !important;
   }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-guest-link {
