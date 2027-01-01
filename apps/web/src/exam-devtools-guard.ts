@@ -94,30 +94,11 @@ function measureWindowDeltaTriggered(isMobile: boolean): boolean {
 }
 
 function measureConsoleLatencyMs(): number {
-  try {
-    const start = performance.now();
-    NATIVE_CONSOLE_REFS.table.call(console, []);
-    const end = performance.now();
-    return Math.max(0, end - start);
-  } catch {
-    return 0;
-  }
+  return 0;
 }
 
 function measureFormatterTrapTriggered(): boolean {
-  let triggered = false;
-  try {
-    const probe: Record<string, unknown> = {};
-    Object.defineProperty(probe, "id", {
-      get() {
-        triggered = true;
-        return "";
-      },
-      configurable: true,
-    });
-    NATIVE_CONSOLE_REFS.debug.call(console, probe);
-  } catch {}
-  return triggered;
+  return false;
 }
 
 function measureBoundedDebuggerLatencyMs(allowed: boolean): number {

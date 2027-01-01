@@ -16,6 +16,7 @@ export interface TourState {
   completedWelcome: boolean;
   visitedRoutes: string[];
   lastActiveAt: number;
+  dismissed?: boolean;
 }
 
 export interface TourTrigger {
@@ -71,6 +72,7 @@ export function readTourState(
         ? parsed.visitedRoutes.filter((r): r is string => typeof r === "string")
         : [],
       lastActiveAt: parsed.lastActiveAt,
+      ...(parsed.dismissed ? { dismissed: true } : {}),
     };
   } catch {
     return null;
@@ -95,6 +97,9 @@ export function evaluateTourTrigger(
   rawRoute: string,
   now = Date.now(),
 ): TourTrigger | null {
+  if (state?.dismissed) {
+    return null;
+  }
   const route = normalizeTourRoute(rawRoute);
   if (!state) {
     return { trigger: "first_visit", tourId: "welcome" };
@@ -131,6 +136,24 @@ export function completeTour(
     completedWelcome: tourId === "welcome" ? true : Boolean(prev?.completedWelcome),
     visitedRoutes: [...visited],
     lastActiveAt: now,
+  };
+}
+
+export function dismissAllTours(
+  prev: TourState | null,
+  rawRoute: string,
+  now = Date.now(),
+): TourState {
+  const route = normalizeTourRoute(rawRoute);
+  const visited = new Set<string>([...(prev?.visitedRoutes ?? []), ...TOUR_ROUTES]);
+  if (isSupportedTourRoute(route)) {
+    visited.add(route);
+  }
+  return {
+    completedWelcome: true,
+    visitedRoutes: [...visited],
+    lastActiveAt: now,
+    dismissed: true,
   };
 }
 

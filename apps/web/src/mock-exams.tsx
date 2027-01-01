@@ -311,8 +311,7 @@ export function MockExamCatalog({
             <option value="">{c.all}</option>
             <option value="en">English</option>
             <option value="zh">中文</option>
-            <option value="vi">Tiếng Việt</option>
-            <option value="trilingual">EN · 中文 · VI</option>
+            <option value="trilingual">EN · 中文</option>
           </select>
         </label>
         <button type="submit" className="mock-toolbar-submit">

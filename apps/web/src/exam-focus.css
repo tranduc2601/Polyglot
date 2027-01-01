@@ -477,4 +477,91 @@ p[data-testid="mock-save-status"] {
   color: var(--accent-text) !important;
 }
 
+.mock-exam-workspace {
+  padding-top: clamp(20px, 3vw, 36px);
+}
+
+:root[data-presentation-mode="cinematic"] .mock-exam-workspace {
+  padding-top: clamp(28px, 4vw, 44px);
+}
+
+html:root main#main-content .mock-exam-workspace > .page-heading {
+  padding: 18px 22px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(15, 23, 42, 0.92) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.36) !important;
+}
+
+html:root main#main-content .mock-exam-workspace > .page-heading :is(h1, h2, p, small, .eyebrow) {
+  color: #F8FAFC !important;
+  text-shadow: none !important;
+}
+
+html:root main#main-content .mock-exam-workspace > .page-heading p {
+  color: #E2E8F0 !important;
+}
+
+html:root[data-theme="light"] main#main-content .mock-exam-workspace > .page-heading {
+  background: rgba(248, 250, 252, 0.95) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0F172A !important;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12) !important;
+}
+
+html:root[data-theme="light"] main#main-content .mock-exam-workspace > .page-heading :is(h1, h2, .eyebrow) {
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+html:root[data-theme="light"] main#main-content .mock-exam-workspace > .page-heading :is(p, small) {
+  color: #1E293B !important;
+  text-shadow: none !important;
+}
+
+:root[data-theme="light"] .mock-exam-workspace > section.card:first-of-type,
+:root[data-theme="light"] .mock-exam-workspace section.card:has(output[data-testid="mock-server-timer"]) {
+  background: rgba(248, 250, 252, 0.95) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0F172A !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.10) !important;
+}
+
+:root[data-theme="light"] .mock-exam-workspace output[data-testid="mock-server-timer"] {
+  background: #FFFFFF !important;
+  border-color: #BE123C !important;
+  color: #9F1239 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+}
+
+:root[data-theme="light"] .mock-exam-workspace p[data-testid="mock-save-status"] {
+  color: #1E293B !important;
+  background: rgba(226, 232, 240, 0.85) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+:root[data-theme="light"] .mock-exam-workspace section.card:has(fieldset) {
+  background: rgba(255, 255, 255, 0.96) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0F172A !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.10) !important;
+}
+
+:root[data-theme="light"] .mock-exam-workspace legend {
+  color: #0F172A !important;
+}
+
+:root[data-theme="light"] .mock-exam-workspace textarea {
+  background: #FFFFFF !important;
+  border-color: rgba(15, 23, 42, 0.22) !important;
+  color: #0F172A !important;
+}
+
 

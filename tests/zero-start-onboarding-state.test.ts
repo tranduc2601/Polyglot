@@ -27,14 +27,14 @@ function memoryStorage() {
   };
 }
 
-test("onboarding-state persists per userId and hides advanced tracks until threshold or unlock", () => {
+test("onboarding-state persists per userId and keeps all courses and features unlocked from day one", () => {
   const storage = memoryStorage();
   assert.equal(onboardingStorageKey("u1"), "polyglot_onboarding_mode:u1");
-  assert.equal(readOnboardingMode("u1", storage), "zero_start");
-
-  writeOnboardingMode("u1", "standard", storage);
   assert.equal(readOnboardingMode("u1", storage), "standard");
-  assert.equal(readOnboardingMode("u2", storage), "zero_start");
+
+  writeOnboardingMode("u1", "zero_start", storage);
+  assert.equal(readOnboardingMode("u1", storage), "zero_start");
+  assert.equal(readOnboardingMode("u2", storage), "standard");
 
   const fourDone = countCompletedZeroStartLessons([
     {
@@ -58,34 +58,22 @@ test("onboarding-state persists per userId and hides advanced tracks until thres
       onboardingMode: "zero_start",
       completedZeroStartLessons: 4,
     }),
-    true,
+    false,
   );
-  const lockedView = disclosureVisibility({
+  const unlockedByDefault = disclosureVisibility({
     onboardingMode: "zero_start",
-    completedZeroStartLessons: 4,
+    completedZeroStartLessons: 0,
   });
-  assert.equal(lockedView.beginnerOnly, true);
-  assert.equal(lockedView.showMockExams, false);
-  assert.equal(lockedView.showEloArena, false);
-  assert.equal(lockedView.showVaultAdvancedC1C2, false);
-  assert.equal(lockedView.showUnlockAllButton, true);
-  assert.equal(shouldShowNavRoute("rankings", lockedView), false);
-  assert.equal(shouldShowNavRoute("mock-exams", lockedView), false);
-  assert.equal(shouldShowNavRoute("courses", lockedView), true);
-  assert.equal(shouldShowNavRoute("home", lockedView), true);
+  assert.equal(unlockedByDefault.beginnerOnly, false);
+  assert.equal(unlockedByDefault.showMockExams, true);
+  assert.equal(unlockedByDefault.showEloArena, true);
+  assert.equal(unlockedByDefault.showVaultAdvancedC1C2, true);
+  assert.equal(unlockedByDefault.showUnlockAllButton, false);
+  assert.equal(shouldShowNavRoute("rankings", unlockedByDefault), true);
+  assert.equal(shouldShowNavRoute("mock-exams", unlockedByDefault), true);
+  assert.equal(shouldShowNavRoute("courses", unlockedByDefault), true);
+  assert.equal(shouldShowNavRoute("home", unlockedByDefault), true);
 
-  // Threshold >= 5 automatically unlocks
-  const unlockedByProgress = disclosureVisibility({
-    onboardingMode: "zero_start",
-    completedZeroStartLessons: 5,
-  });
-  assert.equal(unlockedByProgress.beginnerOnly, false);
-  assert.equal(unlockedByProgress.showMockExams, true);
-  assert.equal(unlockedByProgress.showEloArena, true);
-  assert.equal(unlockedByProgress.showVaultAdvancedC1C2, true);
-  assert.equal(shouldShowNavRoute("rankings", unlockedByProgress), true);
-
-  // Explicit "Mở toàn bộ tính năng" -> standard unlocks immediately at 0 lessons
   const unlockedByUser = disclosureVisibility({
     onboardingMode: "standard",
     completedZeroStartLessons: 0,
@@ -94,6 +82,7 @@ test("onboarding-state persists per userId and hides advanced tracks until thres
   assert.equal(unlockedByUser.showMockExams, true);
   assert.equal(unlockedByUser.showEloArena, true);
   assert.equal(unlockedByUser.showVaultAdvancedC1C2, true);
+  assert.equal(unlockedByUser.showUnlockAllButton, false);
 });
 
 test("learning_adaptive_preferences persists onboarding_mode without breaking learning-policy", async () => {

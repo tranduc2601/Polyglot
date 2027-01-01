@@ -493,7 +493,7 @@ export function Practice() {
                   <AppIcon name="clock" tone="rose" size={14} style={{ marginTop: "3px" }} />
                   <span>
                     {locale === "vi"
-                      ? "Hủy/rời phòng 3 lần trong 5 phút áp dụng chờ 60s, 300s, 900s theo tài khoản và thiết bị."
+                      ? "Hủy hoặc rời phòng 3 lần trong 5 phút sẽ áp dụng thời gian chờ 60 giây, 300 giây hoặc 900 giây theo tài khoản và thiết bị."
                       : locale === "zh"
                         ? "5分钟内累计3次退队触发 60秒 / 300秒 / 900秒 阶梯冷却（绑定用户与设备）。"
                         : "Anti-churn: 3 cancellations in 5 min trigger progressive 60s / 300s / 900s cooldowns."}
@@ -503,7 +503,7 @@ export function Practice() {
                   <AppIcon name="globe" tone="emerald" size={14} style={{ marginTop: "3px" }} />
                   <span>
                     {locale === "vi"
-                      ? "Mạng dùng chung (Wi-Fi/trường học) chỉ dùng đối chiếu, không khóa nhầm học viên cùng mạng."
+                      ? "Mạng dùng chung (Wi-Fi quán hoặc trường học) chỉ dùng để đối chiếu, không khóa nhầm học viên khác cùng mạng."
                       : locale === "zh"
                         ? "共享网络仅作证据参考，不连带锁定同网络其他学员。"
                         : "Shared networks are used as evidence only, never for collateral locks."}
@@ -513,7 +513,7 @@ export function Practice() {
                   <AppIcon name="check-circle" tone="crimson" size={14} style={{ marginTop: "3px" }} />
                   <span>
                     {locale === "vi"
-                      ? "Báo cáo hoặc rút camera đóng băng sự kiện ngay và chỉ khóa riêng cặp ghép, không ban tự động."
+                      ? "Khi báo cáo vi phạm hoặc tắt quyền camera, hệ thống lưu bản ghi sự kiện ngay và chỉ chặn ghép lại cặp hiện tại, không khóa tài khoản tự động."
                       : locale === "zh"
                         ? "举报或撤回摄像头立即冻结事件快照并仅隔离当前配对，绝不自动封号。"
                         : "Safety report & camera withdrawal freeze server state and lock only that pair."}

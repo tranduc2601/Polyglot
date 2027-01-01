@@ -7,9 +7,8 @@ import { Alert } from "./ui.js";
 const Dashboard = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
-    import("./media-controls.css"),
     import("./study/dashboard-page.js"),
-  ]).then(([, , m]) => ({ default: m.Dashboard })),
+  ]).then(([, m]) => ({ default: m.Dashboard })),
 );
 const Catalog = lazy(() =>
   Promise.all([

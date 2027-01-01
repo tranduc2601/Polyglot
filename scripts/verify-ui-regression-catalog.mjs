@@ -937,19 +937,29 @@ async function main() {
     const pillAndDockMetrics = await page.evaluate(() => {
       const pill = document.querySelector('[data-testid="spatial-course-toggle-pill"]');
       const dock = document.querySelector('[data-testid="spatial-control-pill"]');
+      const row = document.querySelector('[data-testid="spatial-bottom-inline-row"]');
       const topbar = document.querySelector('[data-testid="unified-topbar"]');
       const pr = pill?.getBoundingClientRect();
       const dr = dock?.getBoundingClientRect();
+      const rr = row?.getBoundingClientRect();
       const tr = topbar?.getBoundingClientRect();
+      const pillCenterY = pr ? (pr.top + pr.bottom) / 2 : 0;
+      const dockCenterY = dr ? (dr.top + dr.bottom) / 2 : 0;
+      const rowLeft = rr ? rr.left : dr && pr ? Math.min(dr.left, pr.left) : 0;
+      const rowRight = rr ? rr.right : dr && pr ? Math.max(dr.right, pr.right) : 0;
+      const rowMidX = (rowLeft + rowRight) / 2;
       return {
         hasPill: Boolean(pill),
         hasDock: Boolean(dock),
         pillTop: pr ? Math.round(pr.top) : 0,
         pillBottom: pr ? Math.round(pr.bottom) : 0,
-        pillMidX: pr ? Math.round((pr.left + pr.right) / 2) : 0,
+        pillLeft: pr ? Math.round(pr.left) : 0,
+        dockRight: dr ? Math.round(dr.right) : 0,
         dockTop: dr ? Math.round(dr.top) : 0,
         topbarBottom: tr ? Math.round(tr.bottom) : 0,
-        gapAboveDockPx: pr && dr ? Math.round(dr.top - pr.bottom) : -999,
+        rowCenterOffsetPx: Math.round(Math.abs(rowMidX - window.innerWidth / 2) * 10) / 10,
+        sameRowDeltaYPx: Math.round(Math.abs(pillCenterY - dockCenterY) * 10) / 10,
+        inlineGapPx: pr && dr ? Math.round((pr.left - dr.right) * 10) / 10 : -999,
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
       };
@@ -1055,9 +1065,10 @@ async function main() {
       pass:
         pillAndDockMetrics.hasPill &&
         pillAndDockMetrics.hasDock &&
-        pillAndDockMetrics.gapAboveDockPx >= 8 &&
-        pillAndDockMetrics.pillTop > pillAndDockMetrics.viewportHeight * 0.65 &&
-        Math.abs(pillAndDockMetrics.pillMidX - pillAndDockMetrics.viewportWidth / 2) <= 14 &&
+        pillAndDockMetrics.inlineGapPx >= 6 &&
+        pillAndDockMetrics.sameRowDeltaYPx <= 4 &&
+        pillAndDockMetrics.pillTop > pillAndDockMetrics.viewportHeight * 0.7 &&
+        pillAndDockMetrics.rowCenterOffsetPx <= 2 &&
         home3dMobileOverflow.overflowPx === 0,
       ...pillAndDockMetrics,
       home3dMobileOverflow,
@@ -1321,15 +1332,21 @@ async function main() {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.waitForTimeout(200);
     const lib3dLightMobileOverflow = await inspectOverflow(page);
-    const lib3dLightUnlockBtn = await page.evaluate(() => {
-      const btn = document.querySelector('[data-testid="library-unlock-all-btn"]');
-      const cs = btn ? getComputedStyle(btn) : null;
+    const lib3dLightHeroControl = await page.evaluate(() => {
+      const unlockBtn = document.querySelector('[data-testid="library-unlock-all-btn"]');
+      const tabBtn =
+        document.querySelector('[data-testid="library-tab-my-docs"]') ??
+        document.querySelector(".library-subtab-btn");
+      const toolbar = document.querySelector('[data-testid="vault-focus-toolbar"]');
+      const cs = tabBtn ? getComputedStyle(tabBtn) : null;
+      const tcs = toolbar ? getComputedStyle(toolbar) : null;
       return {
-        exists: Boolean(btn),
-        text: btn?.textContent?.trim() ?? "",
-        backgroundColor: cs?.backgroundColor ?? "",
-        color: cs?.color ?? "",
-        borderTopColor: cs?.borderTopColor ?? "",
+        unlockBtnRemoved: !unlockBtn,
+        hasSubtab: Boolean(tabBtn),
+        tabBg: cs?.backgroundColor ?? "",
+        tabColor: cs?.color ?? "",
+        toolbarBg: tcs?.backgroundColor ?? "",
+        toolbarColor: tcs?.color ?? "",
       };
     });
     const mobileLib3dLightBuf = await page.screenshot();
@@ -1340,18 +1357,18 @@ async function main() {
       page,
       [
         { label: "3D #home Pill & Corner Controls (320x640)", buffer: mobileHome3dBuf },
-        { label: "3D Light #library Frosted Chip (320x640)", buffer: mobileLib3dLightBuf },
+        { label: "3D Light #library Surface (320x640)", buffer: mobileLib3dLightBuf },
       ],
       2,
       shot5,
     );
     report.screenshots.push(path.basename(shot5));
 
-    const libBtnBg = parseRgba(lib3dLightUnlockBtn.backgroundColor);
-    const libBtnFg = parseRgba(lib3dLightUnlockBtn.color);
-    const libBtnContrast =
-      (Math.max(relLuminance(libBtnBg), relLuminance(libBtnFg)) + 0.05) /
-      (Math.min(relLuminance(libBtnBg), relLuminance(libBtnFg)) + 0.05);
+    const libToolbarBg = parseRgba(lib3dLightHeroControl.toolbarBg);
+    const libToolbarFg = parseRgba(lib3dLightHeroControl.toolbarColor);
+    const libToolbarContrast =
+      (Math.max(relLuminance(libToolbarBg), relLuminance(libToolbarFg)) + 0.05) /
+      (Math.min(relLuminance(libToolbarBg), relLuminance(libToolbarFg)) + 0.05);
 
     const authDarkGuestClear =
       Boolean(mobileAuthDarkMetrics.guestRect) &&
@@ -1384,13 +1401,10 @@ async function main() {
         assistantVsDockGap >= 6 &&
         mobileHome320Metrics.pillScrollOverflowPx <= 1 &&
         mobileHome320Metrics.titleScrollOverflowPx <= 1 &&
-        lib3dLightUnlockBtn.exists &&
-        libBtnBg.a >= 0.78 &&
-        libBtnBg.r >= 230 &&
-        libBtnBg.g >= 230 &&
-        libBtnBg.b >= 230 &&
-        relLuminance(libBtnFg) < 0.15 &&
-        libBtnContrast >= 7,
+        lib3dLightHeroControl.unlockBtnRemoved &&
+        lib3dLightHeroControl.hasSubtab &&
+        libToolbarBg.a >= 0.72 &&
+        libToolbarContrast >= 7,
       authDarkGuestClear,
       authLightGuestClear,
       mobileAuthDarkMetrics,
@@ -1403,9 +1417,9 @@ async function main() {
         motionVsDockGap,
         assistantVsDockGap,
       },
-      lib3dLightUnlockBtn,
-      libBtnBg,
-      libBtnContrast: Math.round(libBtnContrast * 100) / 100,
+      lib3dLightHeroControl,
+      libToolbarBg,
+      libToolbarContrast: Math.round(libToolbarContrast * 100) / 100,
     };
 
     await gotoRoute(page, "library", { mode: "cinematic", theme: "dark", reload: true });

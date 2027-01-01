@@ -1158,10 +1158,13 @@ export async function startCombinedServer(
     await identityApp.listen({ host: "127.0.0.1", port: 0 });
     const identityUrl = `http://127.0.0.1:${boundPortOf(identityApp, 4101)}`;
 
+    const examObservationsEnabled = env.EXAM_OBSERVATIONS_ENABLED !== "0";
+
     const learningApp = await createLearningApp({
       db: serviceDbs.learning,
       secret,
       services: { identity: identityUrl },
+      examObservations: { enabled: examObservationsEnabled },
       internalCorpus: { enabled: internalCorpusEnabled },
     });
     apps.push(learningApp);
@@ -1172,6 +1175,7 @@ export async function startCombinedServer(
       db: serviceDbs.community,
       secret,
       services: { identity: identityUrl, learning: learningUrl },
+      examObservations: { enabled: examObservationsEnabled },
       ...(redis ? { redis } : {}),
     });
     apps.push(communityApp);

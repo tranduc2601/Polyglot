@@ -12,7 +12,6 @@ import {
 } from "./api.js";
 import { useApp } from "./context.js";
 import { assistantCopy } from "./assistant-copy.js";
-import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 import { Alert, Empty, LoadState, ValidatedForm } from "./ui.js";
 import type {
   VaultCategory,
@@ -980,16 +979,6 @@ export function Library({ initialTab = "vault" }: { initialTab?: "vault" | "my-d
                 {t("myDocs")}
               </button>
             </div>
-            {activeLibraryTab === "vault" && beginnerDisclosureActive && changeOnboardingMode && (
-              <button
-                type="button"
-                className="vault-ribbon-sync-btn"
-                data-testid="library-unlock-all-btn"
-                onClick={() => changeOnboardingMode("standard")}
-              >
-                <span>{unlockAllFeaturesLabel(locale)}</span>
-              </button>
-            )}
           </div>
         </div>
       </header>

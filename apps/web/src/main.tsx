@@ -41,6 +41,7 @@ const KeyboardShortcutsModal = lazy(() =>
 const GuidedTour = lazy(() =>
   import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
 );
+import { readTourState } from "./tour-state.js";
 const SpatialPortalButton = lazy(() =>
   import("./spatial-portal.js").then((m) => ({
     default: m.SpatialPortalButton,
@@ -89,7 +90,6 @@ import {
   disclosureVisibility,
   readOnboardingMode,
   shouldShowNavRoute,
-  unlockAllFeaturesLabel,
   writeOnboardingMode,
   type OnboardingMode,
 } from "./onboarding-state.js";
@@ -855,7 +855,7 @@ let initialAuthCssPromise: Promise<unknown> | null = null;
 if (typeof window !== "undefined") {
   const bootHash = normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home");
   const bootPage = bootHash.split("/").filter(Boolean)[0] || "home";
-  if (!LEGAL_PAGE_SET.has(bootPage) && !isGuestRouteAllowed(bootPage)) {
+  if (bootPage === "login" || bootPage === "signup") {
     const bootView = new URLSearchParams(location.search).get("view");
     const bootMode =
       bootView === "basic"
@@ -863,18 +863,11 @@ if (typeof window !== "undefined") {
         : bootView === "cinematic"
           ? "cinematic"
           : readActivePresentationMode();
-    const isColdMobile =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 820px)").matches &&
-      bootPage !== "login" &&
-      bootPage !== "signup";
     initialAuthCssPromise = Promise.all([
       import("./auth-core.css"),
       bootMode === "cinematic"
         ? import("./auth-3d-cinematic.css")
-        : isColdMobile
-          ? import("./auth-2d-book.css")
-          : Promise.all([import("./auth-2d-book.css"), import("./auth-form.js")]),
+        : Promise.all([import("./auth-2d-book.css"), import("./auth-form.js")]),
     ]).catch(() => {});
   }
 }
@@ -939,7 +932,15 @@ function App() {
     [booting, setBooting] = useState(() => {
       if (typeof window === "undefined") return true;
       const bootPage = normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home").split("/").filter(Boolean)[0] || "home";
-      const hasSessionHint = typeof document !== "undefined" && /(?:^|;\s*)polyglot_csrf=/.test(document.cookie || "");
+      const hasSessionHint =
+        (typeof document !== "undefined" && /(?:^|;\s*)polyglot_csrf=/.test(document.cookie || "")) ||
+        (() => {
+          try {
+            return sessionStorage.getItem("polyglot.auth.active") === "1";
+          } catch {
+            return false;
+          }
+        })();
       const cinematicIntent = !basicRecovery && (cinematicRequested || readActivePresentationMode() === "cinematic");
       const guestFlag = (() => { try { return sessionStorage.getItem("polyglot.guest-exploring") === "1"; } catch { return false; } })();
       if (!hasSessionHint && !cinematicIntent && !guestFlag && !LEGAL_PAGE_SET.has(bootPage) && !isGuestRouteAllowed(bootPage)) {
@@ -994,7 +995,7 @@ function App() {
     () => {
       try {
         const saved = localStorage.getItem("polyglot.activeLanguage");
-        if (saved === "en" || saved === "zh" || saved === "vi") return saved;
+        if (saved === "en" || saved === "zh") return saved;
       } catch {}
       return "en";
     },
@@ -1042,14 +1043,15 @@ function App() {
   }, []);
 
   const switchActiveCourseLanguage = useCallback((lang: string) => {
-    setActiveCourseLanguageState(lang);
+    const normalized = lang === "zh" ? "zh" : "en";
+    setActiveCourseLanguageState(normalized);
     try {
-      localStorage.setItem("polyglot.activeLanguage", lang);
-      if (user?.id) localStorage.setItem(`polyglot.catalog.${user.id}`, lang);
+      localStorage.setItem("polyglot.activeLanguage", normalized);
+      if (user?.id) localStorage.setItem(`polyglot.catalog.${user.id}`, normalized);
     } catch {}
     window.dispatchEvent(
       new CustomEvent("polyglot.course-language-changed", {
-        detail: { language: lang },
+        detail: { language: normalized },
       }),
     );
   }, [user?.id]);
@@ -1064,8 +1066,6 @@ function App() {
     ) {
       if (routeId.startsWith("zh-") && activeCourseLanguage !== "zh") {
         switchActiveCourseLanguage("zh");
-      } else if (routeId.startsWith("vi-") && activeCourseLanguage !== "vi") {
-        switchActiveCourseLanguage("vi");
       } else if (routeId.startsWith("en-") && activeCourseLanguage !== "en") {
         switchActiveCourseLanguage("en");
       }
@@ -1331,19 +1331,78 @@ function App() {
       .catch(setError);
   }, []);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
+  const [lookupActivated, setLookupActivated] = useState(false);
+  const [shortcutsActivated, setShortcutsActivated] = useState(false);
+  useEffect(() => {
+    if (lookupActivated) return;
+    const triggerLookup = (reemitOpen: boolean) => {
+      setLookupActivated(true);
+      if (reemitOpen) {
+        void import("./global-lookup-palette.js").then(() => {
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"));
+          }, 30);
+        });
+      }
+    };
+    const onOpenEvent = () => triggerLookup(true);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        triggerLookup(true);
+      }
+    };
+    const onMouseUp = (e: MouseEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (
+        target?.closest(
+          '[data-lookup-scope="study"], .lesson-workspace, .grammar-hub-page, .vault-reader, .user-docs-reader, .library-workspace, .course-workspace, .reading-passage',
+        )
+      ) {
+        triggerLookup(false);
+      }
+    };
+    window.addEventListener("polyglot:open-lookup-palette", onOpenEvent);
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("polyglot:open-lookup-palette", onOpenEvent);
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mouseup", onMouseUp);
+    };
+  }, [lookupActivated]);
+  useEffect(() => {
+    if (shortcutsActivated) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      setShortcutsActivated(true);
+      void import("./shortcuts-modal.js").then(() => {
+        window.setTimeout(() => {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
+        }, 30);
+      });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shortcutsActivated]);
   useEffect(() => {
     if (!user?.id) {
       setStreakDays(0);
       return;
     }
     const controller = new AbortController();
-    api<{ streak?: number }>("/dashboard", "GET", undefined, controller.signal)
-      .then((d) => {
-        if (typeof d?.streak === "number" && Number.isFinite(d.streak)) {
-          setStreakDays(d.streak);
-        }
-      })
-      .catch(() => {});
+    const onHomeRoute = page === "home" || page === "dashboard";
+    if (!onHomeRoute) {
+      api<{ streak?: number }>("/dashboard", "GET", undefined, controller.signal)
+        .then((d) => {
+          if (typeof d?.streak === "number" && Number.isFinite(d.streak)) {
+            setStreakDays(d.streak);
+          }
+        })
+        .catch(() => {});
+    }
     const handleStreak = (event: Event) => {
       const value = (event as CustomEvent<{ streak?: number }>).detail?.streak;
       if (typeof value === "number" && Number.isFinite(value)) {
@@ -1355,7 +1414,7 @@ function App() {
       controller.abort();
       window.removeEventListener("polyglot:streak-updated", handleStreak);
     };
-  }, [user?.id, revision]);
+  }, [user?.id, revision, page]);
   useEffect(() => {
     const controller = new AbortController();
     const repeat = isRepeatVisitFastPath();
@@ -1420,6 +1479,9 @@ function App() {
           );
         }
         if (resolvedUser) {
+          try {
+            sessionStorage.setItem("polyglot.auth.active", "1");
+          } catch {}
           reportLoadingProgress("app", 0.72, "hydrate", true);
           preloadTasks.push(ensureWorkspaceStyles());
           preloadTasks.push(
@@ -1435,6 +1497,9 @@ function App() {
           return;
         }
         reportLoadingProgress("app", 0.75, "hydrate", true);
+        try {
+          sessionStorage.removeItem("polyglot.auth.active");
+        } catch {}
         account.current = null;
         setUser(null);
         setAdminNetworkAllowed(true);
@@ -1880,36 +1945,6 @@ function App() {
     void ensureFullI18n().then((mod) => {
       if (mod) setFullI18nReady(true);
     });
-    const id = setTimeout(() => {
-      void import("./study.js");
-      void import("./daily-study-plan.js");
-    }, 250);
-    const prefetchCoreRoutes = () => {
-      void import("./floating-dock.js").catch(() => {});
-      void import("./workspace-routes.js").catch(() => {});
-      void import("./grammar-hub.js").catch(() => {});
-      void import("./library.js").catch(() => {});
-    };
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-    let idleHandle: number | null = null;
-    let fallbackTimer: number | null = null;
-    if (typeof win.requestIdleCallback === "function") {
-      idleHandle = win.requestIdleCallback(prefetchCoreRoutes, { timeout: 2200 });
-    } else {
-      fallbackTimer = window.setTimeout(prefetchCoreRoutes, 1200);
-    }
-    return () => {
-      clearTimeout(id);
-      if (idleHandle !== null && typeof win.cancelIdleCallback === "function") {
-        win.cancelIdleCallback(idleHandle);
-      }
-      if (fallbackTimer !== null) {
-        window.clearTimeout(fallbackTimer);
-      }
-    };
   }, [booting, user?.id, page, isGuestShellActive, presentationMode]);
 
   const handleSkipToMain = useCallback(
@@ -1927,6 +1962,7 @@ function App() {
     account.current = u;
     try {
       sessionStorage.removeItem("polyglot.guest-exploring");
+      sessionStorage.setItem("polyglot.auth.active", "1");
     } catch {}
     setGuestMode(false);
     setUser(u);
@@ -2062,6 +2098,9 @@ function App() {
     } catch {}
     account.current = null;
     setAuthRegisterMode(false);
+    try {
+      sessionStorage.removeItem("polyglot.auth.active");
+    } catch {}
     setUser(null);
     return true;
   };
@@ -2606,17 +2645,6 @@ function App() {
                     : t(label)}
               </button>
             ))}
-            {beginnerDisclosureActive && (
-              <button
-                type="button"
-                className="nav-item"
-                data-testid="sidebar-unlock-all-btn"
-                onClick={() => changeOnboardingMode("standard")}
-              >
-                <ShellIcon name="squares-four" size={20} strokeWidth={2} aria-hidden="true" />
-                {unlockAllFeaturesLabel(locale)}
-              </button>
-            )}
             {!isGuest && shellUser.role !== "learner" && adminNetworkAllowed && (
               <button
                 type="button"
@@ -2705,7 +2733,6 @@ function App() {
               >
                 <option value="en">English</option>
                 <option value="zh">中文</option>
-                <option value="vi">Tiếng Việt</option>
               </select>
             }
             localeSelectSlot={localeSelectControl}
@@ -2799,16 +2826,20 @@ function App() {
           )}
           <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="lookup-palette">
             <Suspense fallback={null}>
-              <GlobalLookupPalette
-                locale={locale}
-                examMode={examMode}
-                userId={shellUser.id}
-                onNavigate={go}
-              />
-              <KeyboardShortcutsModal locale={locale} examMode={examMode} />
+              {lookupActivated && (
+                <GlobalLookupPalette
+                  locale={locale}
+                  examMode={examMode}
+                  userId={shellUser.id}
+                  onNavigate={go}
+                />
+              )}
+              {shortcutsActivated && (
+                <KeyboardShortcutsModal locale={locale} examMode={examMode} />
+              )}
             </Suspense>
           </AppErrorBoundary>
-          {!isGuest && !examMode && !studyFocus && page !== "admin" && cookieAcknowledged && (
+          {!isGuest && !examMode && !studyFocus && page !== "admin" && cookieAcknowledged && readTourState(shellUser.id)?.dismissed !== true && (
             <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="guided-tour">
               <Suspense fallback={null}>
                 <GuidedTour

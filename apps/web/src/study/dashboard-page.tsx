@@ -43,7 +43,6 @@ import { AppIcon } from "../app-icons.js";
 import { LivingFlameEffect } from "../living-flame-effect.js";
 import {
   countCompletedZeroStartLessons,
-  unlockAllFeaturesLabel,
   ZERO_START_COURSE_IDS,
 } from "../onboarding-state.js";
 import {
@@ -66,7 +65,6 @@ function DirectActionDeck({
     activeCourseLanguage,
     user,
     beginnerDisclosureActive,
-    changeOnboardingMode,
   } = useApp();
   const lang = activeCourseLanguage || "en";
   const studyPlan = useData<StudyPlan>("/study-plan", revision);
@@ -114,11 +112,18 @@ function DirectActionDeck({
   useEffect(() => {
     const controller = new AbortController();
     const grammarLang = lang === "zh" ? "zh" : "en";
+    const lessonMatchesLang =
+      Boolean(targetLessonId) &&
+      (enrollment?.language === lang || plan?.language === lang);
     const load = async () => {
-      if (targetLessonId) {
+      if (lessonMatchesLang && targetLessonId) {
         try {
           const res = await getLessonGrammar(targetLessonId, controller.signal);
-          if (!controller.signal.aborted && res.items.length > 0) {
+          if (
+            !controller.signal.aborted &&
+            res.items.length > 0 &&
+            res.items[0]!.language === grammarLang
+          ) {
             setGrammarPreview(res.items[0]!);
             return;
           }
@@ -135,7 +140,7 @@ function DirectActionDeck({
     };
     void load();
     return () => controller.abort();
-  }, [targetLessonId, lang]);
+  }, [targetLessonId, lang, enrollment?.language, plan?.language]);
 
   const [playingAudio, setPlayingAudio] = useState<string | null>(null);
   const cancelSpeechRef = useRef<(() => void) | null>(null);
@@ -577,16 +582,6 @@ function DirectActionDeck({
             <span>{primaryCtaLabel}</span>
             <ArrowRight size={18} weight="bold" aria-hidden="true" />
           </button>
-          {beginnerDisclosureActive && changeOnboardingMode && (
-            <button
-              type="button"
-              className="secondary-btn"
-              data-testid="study-unlock-all-btn"
-              onClick={() => changeOnboardingMode("standard")}
-            >
-              {unlockAllFeaturesLabel(locale)}
-            </button>
-          )}
         </div>
       </div>
 

@@ -3,14 +3,12 @@ import { MagnifyingGlassIcon as MagnifyingGlass } from "@phosphor-icons/react/di
 import { PawPrintIcon as PawPrint } from "@phosphor-icons/react/dist/icons/PawPrint";
 import { SignInIcon as SignIn } from "@phosphor-icons/react/dist/icons/SignIn";
 import { SignOutIcon as SignOut } from "@phosphor-icons/react/dist/icons/SignOut";
-import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
 import { SquaresFourIcon as SquaresFour } from "@phosphor-icons/react/dist/icons/SquaresFour";
 import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
 import type { User, Locale, PresentationMode } from "../../../packages/contracts/index.js";
 import { AppContext } from "./context.js";
 import { translator } from "./i18n.js";
 import { spatialAudio } from "./spatial-audio.js";
-import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 import {
   SHELL_DOCK_ICON_SIZE,
   SHELL_MENU_ICON,
@@ -18,6 +16,7 @@ import {
   SHELL_POPOVER_SECONDARY_ITEMS,
   SHELL_PRIMARY_DOCK_ITEMS,
   SHELL_SECONDARY_ROUTE_SET,
+  prefetchRouteChunk,
   resolveDockRouteLabel,
   resolvePracticeMoreLabel,
   usePetAttentionCount,
@@ -73,6 +72,10 @@ export function SpatialDock({
       widgetRef.current.querySelector<HTMLButtonElement>(".celestial-moon-button")?.focus();
     setIsOpen(false);
   }
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [page]);
 
 
   // Close when clicking outside
@@ -141,15 +144,7 @@ export function SpatialDock({
         </div>
 
         <div className="moon-menu-items">
-          {SHELL_POPOVER_SECONDARY_ITEMS
-            .filter(
-              ([route]) =>
-                !(
-                  app?.beginnerDisclosureActive &&
-                  (route === "rankings" || route === "exams" || route === "mock-exams")
-                ),
-            )
-            .map(([route, labelKey, Icon]) => {
+          {SHELL_POPOVER_SECONDARY_ITEMS.map(([route, labelKey, Icon]) => {
             const isActive =
               route === "library/my-docs"
                 ? isMyDocsRoute
@@ -166,6 +161,8 @@ export function SpatialDock({
                 type="button"
                 className={`moon-nav-item ${isActive ? "active" : ""}`}
                 data-route={route}
+                onPointerEnter={() => prefetchRouteChunk(route)}
+                onFocus={() => prefetchRouteChunk(route)}
                 onClick={() => {
                   spatialAudio.playClickSound();
                   go(route);
@@ -233,25 +230,6 @@ export function SpatialDock({
               {locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
             </span>
           </button>
-          {app?.beginnerDisclosureActive && app.changeOnboardingMode && (
-            <button
-              type="button"
-              className="moon-nav-item"
-              data-testid="moon-unlock-all-btn"
-              onClick={() => {
-                spatialAudio.playClickSound();
-                app.changeOnboardingMode?.("standard");
-                closeMenu();
-              }}
-            >
-              <span className="moon-item-icon">
-                <Sparkle size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
-              </span>
-              <span className="moon-item-label">
-                {unlockAllFeaturesLabel(locale)}
-              </span>
-            </button>
-          )}
           {user ? (
             <div className="moon-user-row">
               <div
@@ -315,6 +293,8 @@ export function SpatialDock({
               aria-current={isActive ? "page" : undefined}
               aria-label={label}
               title={label}
+              onPointerEnter={() => prefetchRouteChunk(route)}
+              onFocus={() => prefetchRouteChunk(route)}
               onClick={() => {
                 spatialAudio.playClickSound();
                 go(route);

@@ -183,16 +183,12 @@ export function SpatialWorld({
     else onNavigate?.("login");
   };
   const [activeCountry, setActiveCountry] = useState<LearningCountry>(
-    app?.activeCourseLanguage === "zh" || app?.activeCourseLanguage === "vi"
-      ? app.activeCourseLanguage
-      : "en",
+    app?.activeCourseLanguage === "zh" ? "zh" : "en",
   );
   useEffect(() => {
-    const syncLang = app?.activeCourseLanguage;
-    if (syncLang === "en" || syncLang === "zh" || syncLang === "vi") {
-      setActiveCountry(syncLang);
-      earthControllerRef?.current?.focusCountry(syncLang);
-    }
+    const syncLang = app?.activeCourseLanguage === "zh" ? "zh" : "en";
+    setActiveCountry(syncLang);
+    earthControllerRef?.current?.focusCountry(syncLang);
   }, [app?.activeCourseLanguage, earthControllerRef]);
 
   const [courseCapsuleOpen, setCourseCapsuleOpen] = useState(false);
@@ -547,7 +543,6 @@ export function SpatialWorld({
                 >
                   <option value="en">English</option>
                   <option value="zh">中文</option>
-                  <option value="vi">Tiếng Việt</option>
                 </select>
               }
               localeSelectSlot={

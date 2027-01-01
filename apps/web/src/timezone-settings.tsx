@@ -235,14 +235,17 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
           <button
             type="submit"
-            className="primary"
+            className="primary timezone-save-btn"
             data-testid="save-timezone-btn"
             disabled={saving || (isCooldownActive && !isCurrentZone)}
             style={{
-              padding: "8px 16px",
-              fontSize: "12px",
-              fontWeight: 700,
-              borderRadius: "8px",
+              padding: "10px 18px",
+              minHeight: "40px",
+              fontSize: "0.875rem",
+              lineHeight: 1.4,
+              letterSpacing: "0.01em",
+              fontWeight: 600,
+              borderRadius: "10px",
               cursor: saving || (isCooldownActive && !isCurrentZone) ? "not-allowed" : "pointer",
             }}
           >
