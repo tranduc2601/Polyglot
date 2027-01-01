@@ -211,9 +211,11 @@ test("Super-Wave 10: Vite skips copying GB audio dir and main.tsx lazy-loads stu
   assert.match(viteCfg, /SKIP_PUBLIC_DIRS\s*=\s*new Set\(\["audio",\s*"audio-compressed"\]\)/);
 
   const mainSrc = readFileSync("apps/web/src/main.tsx", "utf8");
+  const workspaceRoutesSrc = readFileSync("apps/web/src/workspace-routes.tsx", "utf8");
   assert.doesNotMatch(mainSrc, /^import\s+\{[^}]*Dashboard[^}]*\}\s+from\s+["']\.\/study\.js["']/m);
   assert.doesNotMatch(mainSrc, /^import\s+\{[^}]*GlobalAssistant[^}]*\}\s+from\s+["']\.\/global-assistant\.js["']/m);
   assert.doesNotMatch(mainSrc, /^import\s+\{[^}]*FloatingGlassDock[^}]*\}\s+from\s+["']\.\/floating-dock\.js["']/m);
-  assert.match(mainSrc, /lazy\(\(\)\s*=>\s*[\s\S]*?import\(["']\.\/study\.js["']\)/);
+  assert.match(mainSrc, /lazy\(\(\)\s*=>\s*[\s\S]*?import\(["']\.\/workspace-routes\.js["']\)/);
+  assert.match(workspaceRoutesSrc, /lazy\(\(\)\s*=>\s*[\s\S]*?import\(["']\.\/study\/dashboard-page\.js["']\)/);
   assert.match(mainSrc, /lazy\(\(\)\s*=>\s*[\s\S]*?import\(["']\.\/floating-dock\.js["']\)/);
 });
