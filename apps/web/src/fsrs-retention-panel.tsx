@@ -87,9 +87,10 @@ export function FsrsRetentionPanel({
         {onStartMicroSession && (
           <button
             type="button"
-            className="primary"
+            className="primary srs-inline-action"
             onClick={onStartMicroSession}
             style={{
+              width: "auto",
               minHeight: 40,
               padding: "8px 14px",
               borderRadius: "10px",
@@ -154,8 +155,8 @@ export function FsrsRetentionPanel({
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "999px",
+                  padding: "5px 10px",
+                  borderRadius: "10px",
                   fontSize: "0.82rem",
                   background: "rgba(225, 29, 72, 0.12)",
                   border: "1px solid rgba(225, 29, 72, 0.3)",
