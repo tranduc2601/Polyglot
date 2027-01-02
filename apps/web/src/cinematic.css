@@ -6735,19 +6735,35 @@ html:root[data-presentation-mode="cinematic"] .spatial-hud-topbar.unified-topbar
     gap: 6px 10px;
   }
 
-  :root[data-presentation-mode="cinematic"] .celestial-moon-menu {
-    padding: 10px !important;
+  html :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget.open .celestial-moon-menu,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu.active {
+    padding: 10px 10px 12px !important;
     gap: 6px !important;
-    max-height: calc(100dvh - 88px - env(safe-area-inset-bottom) - env(safe-area-inset-top)) !important;
+    max-height: calc(100dvh - 96px - env(safe-area-inset-bottom) - env(safe-area-inset-top)) !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
   }
 
-  :root[data-presentation-mode="cinematic"] .celestial-moon-menu .moon-menu-items {
-    gap: 6px !important;
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-items {
+    gap: 5px !important;
   }
 
-  :root[data-presentation-mode="cinematic"] .celestial-moon-menu .moon-menu-items .moon-nav-item {
-    min-height: 40px !important;
-    padding: 7px 9px !important;
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-items .moon-nav-item {
+    min-height: 36px !important;
+    padding: 6px 8px !important;
+    font-size: 12.5px !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-footer {
+    gap: 4px !important;
+    padding-top: 0 !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-footer .moon-nav-item {
+    min-height: 34px !important;
+    padding: 5px 8px !important;
     font-size: 12.5px !important;
   }
 

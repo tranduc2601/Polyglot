@@ -327,7 +327,8 @@
   box-sizing: border-box;
   overflow-wrap: anywhere;
   word-break: break-word;
-  overflow-x: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 :root[data-theme="dark"] .uds-reader-column,
