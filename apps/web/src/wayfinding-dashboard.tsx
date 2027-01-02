@@ -31,6 +31,7 @@ const COPY: Record<
     adaptiveBadge: string;
     fallbackBadge: string;
     emptyTrack: string;
+    notStarted: string;
   }
 > = {
   vi: {
@@ -44,6 +45,7 @@ const COPY: Record<
     adaptiveBadge: "Tự thích nghi",
     fallbackBadge: "Lộ trình chuẩn",
     emptyTrack: "Mở khóa học để xem các chặng tiếp theo.",
+    notStarted: "Chưa bắt đầu khóa học",
   },
   en: {
     whereTitle: "Where I am",
@@ -56,6 +58,7 @@ const COPY: Record<
     adaptiveBadge: "Self-evolving",
     fallbackBadge: "Starter order",
     emptyTrack: "Open a course to view upcoming milestones.",
+    notStarted: "No course started yet",
   },
   zh: {
     whereTitle: "当前定位",
@@ -68,10 +71,15 @@ const COPY: Record<
     adaptiveBadge: "自适应演进",
     fallbackBadge: "标准顺序",
     emptyTrack: "选择课程即可查看后续学习里程碑。",
+    notStarted: "尚未开始课程",
   },
 };
 
-export function WayfindingDashboard() {
+export function WayfindingDashboard({
+  totalLessonsHint = 0,
+}: {
+  totalLessonsHint?: number;
+} = {}) {
   const { locale, user, isGuest, go, revision, activeCourseLanguage } = useApp();
   const c = COPY[locale];
   const lang = activeCourseLanguage || "en";
@@ -95,6 +103,11 @@ export function WayfindingDashboard() {
 
   const data = recReq.data;
   const best = data?.bestNextAction ?? null;
+  const resolvedTotalLessons = data?.whereAmI
+    ? data.whereAmI.totalLessons > 0
+      ? data.whereAmI.totalLessons
+      : Math.max(0, totalLessonsHint)
+    : 0;
 
   const handleSkipBest = async () => {
     if (!best || skipping || !data) return;
@@ -147,7 +160,9 @@ export function WayfindingDashboard() {
                 {data.whereAmI.overallMasteryPct}%
               </strong>
               <span className="muted">
-                {c.masteryLabel} · {data.whereAmI.completedLessons}/{data.whereAmI.totalLessons}
+                {resolvedTotalLessons > 0
+                  ? `${c.masteryLabel} · ${data.whereAmI.completedLessons}/${resolvedTotalLessons}`
+                  : c.notStarted}
               </span>
             </div>
             <progress

@@ -259,8 +259,8 @@ test("VA2-W1-05 (VID-31): #grammar 2D caps grid at 3 columns, wraps formulas wit
   );
   assert.match(
     layoutCss,
-    /\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice[\s\S]*?bottom:\s*24px\s*!important;[\s\S]*?left:\s*16px\s*!important;/,
-    "Desktop mode-switch toast must sit bottom-left clear of #grammar 72 mẫu count badge",
+    /\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice[\s\S]*?position:\s*relative\s*!important;[\s\S]*?margin:\s*4px\s+auto\s+8px\s*!important;/,
+    "Desktop mode-switch toast must sit in normal flow clear of #grammar cards and 72 mẫu count badge",
   );
 });
 
@@ -354,5 +354,122 @@ test("VA2-W1-06 (4A Blockers): features unlocked by default, vi hidden from stud
     polishCss,
     /\.mastery-path-header\s*\{[^}]*display:\s*flex/s,
     "#courses mastery path header must declare clean non-overlapping flex layout",
+  );
+});
+
+test("VA2-W1B-01: Wave 1B fixes cover notice flow, search border, 320px FAB row, voice/password rhythm, roadmap 0/0, rankings right-edge anon, and 3D Light exam canvas contract", () => {
+  const layoutCss = readFileSync(join(WEB_SRC, "layout-repairs.css"), "utf8");
+  const polishCss = readFileSync(join(WEB_SRC, "impeccable-polish.css"), "utf8");
+  const grammarSrc = readFileSync(join(WEB_SRC, "grammar-hub.tsx"), "utf8");
+  const presetSrc = readFileSync(join(WEB_SRC, "theme-preset-picker.tsx"), "utf8");
+  const voiceSrc = readFileSync(join(WEB_SRC, "voice-profile-picker.tsx"), "utf8");
+  const settingsSrc = readFileSync(join(WEB_SRC, "study", "settings-page.tsx"), "utf8");
+  const catalogSrc = readFileSync(join(WEB_SRC, "study", "catalog-page.tsx"), "utf8");
+  const wayfindingSrc = readFileSync(join(WEB_SRC, "wayfinding-dashboard.tsx"), "utf8");
+  const communitySrc = readFileSync(join(WEB_SRC, "community.tsx"), "utf8");
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+
+  const desktopNoticeBlock = layoutCss.match(
+    /\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice,\s*\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice\.notice-info,\s*\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice\.notice-warning\s*\{[^}]*\}/s,
+  );
+  assert.ok(desktopNoticeBlock, "Desktop presentation-recovery-notice block must exist");
+  assert.match(
+    desktopNoticeBlock[0],
+    /position:\s*relative\s*!important;/,
+    "Desktop mode-switch notice must sit in flow (position: relative) to eliminate card overlap",
+  );
+  assert.match(
+    polishCss,
+    /\.grammar-search-box\s*\{[^}]*padding:\s*0\s+0\s+0\s+12px/s,
+    ".grammar-search-box must avoid right wrapper padding so input sits flush with outer right edge",
+  );
+  assert.match(
+    polishCss,
+    /\.grammar-search-box\s+input[^{]*\{[^}]*border:\s*0\s*!important;/s,
+    ".grammar-search-box input must override global input borders with !important",
+  );
+
+  const mobile480Start = polishCss.indexOf("@media (max-width: 480px) {");
+  assert.ok(mobile480Start !== -1, "@media (max-width: 480px) block must exist");
+  assert.match(
+    polishCss,
+    /@media\s*\(max-width:\s*480px\)[\s\S]*?assistant-bubble[\s\S]*?bottom:\s*calc\(14px\s*\+\s*env\(safe-area-inset-bottom\)\)\s*!important;/,
+    "Mobile <= 480px sub-route assistant-bubble must align inline on the bottom Dock row",
+  );
+  assert.match(
+    polishCss,
+    /@media\s*\(max-width:\s*480px\)[\s\S]*?\.grammar-level-pills\s*\{[^}]*flex-wrap:\s*wrap/s,
+    "Mobile <= 480px grammar level pills must wrap cleanly instead of clipping mid-pill",
+  );
+  assert.ok(
+    grammarSrc.includes('"Tìm mẫu câu, công thức..."'),
+    "GrammarHub Vietnamese placeholder must be concise so it fits cleanly at 320px",
+  );
+  assert.equal(
+    presetSrc.includes("Mặc định · Dịu mắt chuẩn AA"),
+    false,
+    "Theme preset sub-label must avoid orphaned AA line wrap on 320px mobile",
+  );
+
+  assert.ok(
+    voiceSrc.includes("voice-profile-grid") &&
+      voiceSrc.includes("voice-profile-column") &&
+      voiceSrc.includes("voice-preview-btn"),
+    "VoiceProfilePicker must use semantic 2-col grid and aligned preview button classes",
+  );
+  assert.match(
+    polishCss,
+    /\.voice-profile-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s,
+    "Desktop .voice-profile-grid must enforce 2 equal columns",
+  );
+  assert.match(
+    polishCss,
+    /\.voice-preview-btn\s*\{[^}]*margin-top:\s*auto/s,
+    ".voice-preview-btn must anchor consistently at the bottom of each column",
+  );
+  assert.ok(
+    settingsSrc.includes("settings-password-submit-btn") &&
+      settingsSrc.includes("settings-export-bar"),
+    "settings-page.tsx must apply semantic password button and separated export bar classes",
+  );
+  assert.match(
+    polishCss,
+    /\.settings-password-submit-btn\s*\{[^}]*width:\s*auto\s*!important;/s,
+    "Password submit button must use natural width instead of stretching 100%",
+  );
+  assert.match(
+    polishCss,
+    /\.settings-export-bar\s*\{[^}]*margin-top:\s*16px[^}]*border-top:\s*1px\s+solid/s,
+    "Export bar must have >= 16px separation and hairline divider below password form",
+  );
+
+  assert.ok(
+    catalogSrc.includes("totalLessonsHint="),
+    "catalog-page.tsx must pass totalLessonsHint from selected-language courses to WayfindingDashboard",
+  );
+  assert.ok(
+    wayfindingSrc.includes("totalLessonsHint") &&
+      wayfindingSrc.includes("Chưa bắt đầu khóa học") &&
+      wayfindingSrc.includes("No course started yet") &&
+      wayfindingSrc.includes("尚未开始课程"),
+    "wayfinding-dashboard.tsx must eliminate 0/0 across vi/en/zh with real denominator or localized pre-enrollment copy",
+  );
+
+  const toolbarStart = communitySrc.indexOf('data-testid="ranking-focus-toolbar"');
+  const rightIdx = communitySrc.indexOf('className="ranking-toolbar-right"', toolbarStart);
+  const controlsIdx = communitySrc.indexOf('className="preference-group ranking-toolbar-controls"', toolbarStart);
+  assert.ok(
+    toolbarStart !== -1 && rightIdx !== -1 && controlsIdx !== -1 && rightIdx < controlsIdx,
+    "community.tsx must place ranking-toolbar-right before ranking-toolbar-controls so Ẩn danh anchors at the far right edge",
+  );
+
+  assert.ok(
+    mainSrc.includes("staticMode={!showSpatialWorld && (examMode || studyFocus)}"),
+    "main.tsx must keep persistent 3D Earth live on #exams catalog and static only during active examMode/studyFocus",
+  );
+  assert.match(
+    polishCss,
+    /\.focus-secondary-drawer\[open\]\s*>\s*\.focus-secondary-body\s*\{/,
+    ".focus-secondary-body must only force display: grid when its parent details drawer is open",
   );
 });

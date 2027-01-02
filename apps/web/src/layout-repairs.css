@@ -38,24 +38,24 @@ html, body {
 .app-shell .workspace > .presentation-recovery-notice,
 .app-shell .workspace > .presentation-recovery-notice.notice-info,
 .app-shell .workspace > .presentation-recovery-notice.notice-warning {
-  position: fixed !important;
+  position: relative !important;
   top: auto !important;
-  bottom: 24px !important;
-  left: 16px !important;
+  bottom: auto !important;
+  left: auto !important;
   right: auto !important;
   transform: none !important;
-  z-index: 340 !important;
+  z-index: 20 !important;
   width: auto !important;
-  max-width: min(320px, calc(100vw - 32px)) !important;
-  margin: 0 !important;
-  padding: 10px 14px !important;
+  max-width: min(640px, calc(100vw - 32px)) !important;
+  margin: 4px auto 8px !important;
+  padding: 8px 14px !important;
   border-radius: 14px !important;
   box-sizing: border-box !important;
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: normal;
   animation: none !important;
-  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.24);
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.14);
 }
 
 @media (max-width: 640px) {

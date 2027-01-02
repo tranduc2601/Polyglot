@@ -13,7 +13,7 @@ const PRESET_METADATA: Record<
     dots: ["#202226", "#8B95A5", "#F5F2EB"],
     label: { vi: "Giấy Ấm · Than Chì", en: "Warm Paper & Carbon", zh: "黑曜宝石" },
     sub: {
-      vi: "Mặc định · Dịu mắt chuẩn AA",
+      vi: "Mặc định · Chuẩn AA",
       en: "Default · Calm contrast",
       zh: "默认 · 均衡对比",
     },

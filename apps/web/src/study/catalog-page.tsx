@@ -117,6 +117,9 @@ export function Catalog() {
     ),
   ];
   const selected = languages.includes(language) ? language : languages[0];
+  const selectedTotalLessons = (state.data ?? [])
+    .filter((course) => course.language === selected)
+    .reduce((sum, course) => sum + (course.lessonCount || 0), 0);
   const searchPlaceholder =
     locale === "vi"
       ? "Tìm bài (VI/EN/中文)"
@@ -330,7 +333,7 @@ export function Catalog() {
           <span>{pathToggleLabel}</span>
         </summary>
         <div className="focus-secondary-body">
-          <WayfindingDashboard />
+          <WayfindingDashboard totalLessonsHint={selectedTotalLessons} />
           {(selected === "en" || selected === "zh" || selected === "vi") && (state.data?.some((course) => course.language === selected) ?? false) && (
             <section className="catalog-mastery-path catalog-mastery-flat">
               <div className="mastery-path-header">

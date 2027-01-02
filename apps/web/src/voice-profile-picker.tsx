@@ -101,10 +101,10 @@ export function VoiceProfilePicker({
         )}
       </div>
 
-      <div style={{ display: "grid", gap: "10px", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-        <div style={{ display: "grid", gap: "6px" }}>
-          <span id={enGroupLabelId} className="voice-group-label" style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{copy.enLabel}</span>
-          <div role="group" aria-labelledby={enGroupLabelId} style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+      <div className="voice-profile-grid">
+        <div className="voice-profile-column">
+          <span id={enGroupLabelId} className="voice-group-label">{copy.enLabel}</span>
+          <div role="group" aria-labelledby={enGroupLabelId} className="voice-profile-chips">
             {enProfiles.map((p) => (
               <button
                 key={p.id}
@@ -117,19 +117,20 @@ export function VoiceProfilePicker({
                 {p.label[locale]}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => playDialogueSpeech("Good morning! Let's practice pronunciation together.", profiles.en)}
-              style={{ minHeight: 36, padding: "4px 10px", borderRadius: "9px", border: "1px solid var(--border)", cursor: "pointer" }}
-            >
-              {copy.preview}
-            </button>
           </div>
+          <button
+            type="button"
+            className="voice-preview-btn"
+            onClick={() => playDialogueSpeech("Good morning! Let's practice pronunciation together.", profiles.en)}
+          >
+            <AppIcon name="volume" size={14} />
+            <span>{copy.preview}</span>
+          </button>
         </div>
 
-        <div style={{ display: "grid", gap: "6px" }}>
-          <span id={zhGroupLabelId} className="voice-group-label" style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{copy.zhLabel}</span>
-          <div role="group" aria-labelledby={zhGroupLabelId} style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+        <div className="voice-profile-column">
+          <span id={zhGroupLabelId} className="voice-group-label">{copy.zhLabel}</span>
+          <div role="group" aria-labelledby={zhGroupLabelId} className="voice-profile-chips">
             {zhProfiles.map((p) => (
               <button
                 key={p.id}
@@ -142,14 +143,15 @@ export function VoiceProfilePicker({
                 {p.label[locale]}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => playDialogueSpeech("你好，很高兴和你一起练习发音。", profiles.zh)}
-              style={{ minHeight: 36, padding: "4px 10px", borderRadius: "9px", border: "1px solid var(--border)", cursor: "pointer" }}
-            >
-              {copy.preview}
-            </button>
           </div>
+          <button
+            type="button"
+            className="voice-preview-btn"
+            onClick={() => playDialogueSpeech("你好，很高兴和你一起练习发音。", profiles.zh)}
+          >
+            <AppIcon name="volume" size={14} />
+            <span>{copy.preview}</span>
+          </button>
         </div>
       </div>
     </section>

@@ -99,10 +99,10 @@ export function GrammarHubView({
         : "Core sentence formulas, Wrong vs Right contrasts, and interactive mini-drills for English & Mandarin.";
   const searchPlaceholder =
     locale === "vi"
-      ? "Tìm mẫu câu, công thức, cấp độ..."
+      ? "Tìm mẫu câu, công thức..."
       : locale === "zh"
         ? "搜索句型、公式或等级..."
-        : "Search patterns, formulas, levels...";
+        : "Search patterns, formulas...";
 
   return (
     <div className="grammar-hub-shell" data-testid="grammar-hub-page">
