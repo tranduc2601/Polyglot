@@ -975,28 +975,6 @@ export function Rankings() {
           </label>
         </div>
 
-        <div className="preference-group ranking-toolbar-controls">
-          <label htmlFor={rankIdentityId} className="ranking-inline-field">
-            <span className="sr-only">{copy.identity}</span>
-            <select
-              id={rankIdentityId}
-              name="rankingDisplayMode"
-              aria-label={copy.identity}
-              disabled={disabled}
-              value={preference?.displayMode ?? "anonymous"}
-              onChange={(e) =>
-                void save({
-                  optIn: preference!.optIn,
-                  displayMode: e.target.value as RankingDisplayMode,
-                })
-              }
-            >
-              <option value="anonymous">{copy.anonymous}</option>
-              <option value="named">{copy.named}</option>
-            </select>
-          </label>
-        </div>
-
         <div className="ranking-toolbar-right">
           {personal && (
             <div className="ranking-inline-elo" data-testid="personal-rank-strip">
@@ -1028,6 +1006,28 @@ export function Rankings() {
             <AppIcon name="refresh" size={15} />
             <span>{copy.refresh}</span>
           </button>
+        </div>
+
+        <div className="preference-group ranking-toolbar-controls">
+          <label htmlFor={rankIdentityId} className="ranking-inline-field">
+            <span className="sr-only">{copy.identity}</span>
+            <select
+              id={rankIdentityId}
+              name="rankingDisplayMode"
+              aria-label={copy.identity}
+              disabled={disabled}
+              value={preference?.displayMode ?? "anonymous"}
+              onChange={(e) =>
+                void save({
+                  optIn: preference!.optIn,
+                  displayMode: e.target.value as RankingDisplayMode,
+                })
+              }
+            >
+              <option value="anonymous">{copy.anonymous}</option>
+              <option value="named">{copy.named}</option>
+            </select>
+          </label>
         </div>
 
         <div className="ranking-optin-row">

@@ -737,6 +737,7 @@ export function Settings({
       <section className="card settings-security-card" data-testid="settings-security-section" style={{ display: "grid", gap: "12px", marginTop: "14px" }}>
         <h2>{locale === "vi" ? "Bảo mật tài khoản & Xuất dữ liệu" : locale === "zh" ? "账户安全与数据导出" : "Account Security & Data Export"}</h2>
         <form
+          className="settings-password-form"
           onSubmit={(ev) => {
             ev.preventDefault();
             if (pwBusy || newPassword.length < 10 || !currentPassword) return;
@@ -751,7 +752,6 @@ export function Settings({
               .catch((err) => setMessage(err as DisplayError))
               .finally(() => setPwBusy(false));
           }}
-          style={{ display: "grid", gap: "8px", maxWidth: "420px" }}
         >
           <label htmlFor={currentPasswordId}>
             {locale === "vi" ? "Mật khẩu hiện tại" : locale === "zh" ? "当前密码" : "Current password"}
@@ -761,11 +761,11 @@ export function Settings({
             {locale === "vi" ? "Mật khẩu mới (tối thiểu 10 ký tự)" : locale === "zh" ? "新密码（至少10位）" : "New password (min 10 chars)"}
             <input id={newPasswordId} name="newPassword" type="password" autoComplete="new-password" required minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </label>
-          <button type="submit" disabled={pwBusy || newPassword.length < 10}>
+          <button type="submit" className="settings-password-submit-btn" disabled={pwBusy || newPassword.length < 10}>
             {locale === "vi" ? "Cập nhật mật khẩu" : locale === "zh" ? "更新密码" : "Update password"}
           </button>
         </form>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }} data-testid="settings-export-bar">
+        <div className="settings-export-bar" data-testid="settings-export-bar">
           <button type="button" disabled={exportBusy} onClick={() => void handleExport("tsv")}>
             {locale === "vi" ? "Xuất thẻ Anki (.tsv)" : locale === "zh" ? "导出 Anki 卡片 (.tsv)" : "Export Anki (.tsv)"}
           </button>

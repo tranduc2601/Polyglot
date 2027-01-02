@@ -212,8 +212,8 @@ test("WAVE2-04: app-footer enforces link spacing, atomic theme switching avoids 
   );
   assert.match(
     layoutCss,
-    /\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice[\s\S]*?bottom:\s*24px\s*!important;[\s\S]*?left:\s*16px\s*!important;/,
-    "Mode switch notice must sit as compact bottom-left toast clear of Topbar, badge, Dock, and Footer",
+    /\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice[\s\S]*?position:\s*relative\s*!important;[\s\S]*?margin:\s*4px\s+auto\s+8px\s*!important;/,
+    "Mode switch notice must sit as compact inline flow bar clear of Topbar, badge, cards, Dock, and Footer",
   );
 });
 
