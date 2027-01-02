@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
@@ -67,8 +68,89 @@ import {
 import {
   PET_EVOLUTION_TIERS,
   computeEvolutionTier,
-  speciesLoreSubtitle,
 } from "./pet-evolution.js";
+
+export interface ContinuousFeedDriverOptions {
+  step: (kind: string) => Promise<boolean>;
+  schedule: (fn: () => void, ms: number) => number;
+  cancel: (id: number) => void;
+  getAvailableCount: (kind: string) => number;
+  intervalMs?: number;
+  onStop?: () => void;
+}
+
+export interface ContinuousFeedDriver {
+  start: (kind: string) => void;
+  stop: () => void;
+  isActive: () => boolean;
+}
+
+export function createContinuousFeedDriver(
+  opts: ContinuousFeedDriverOptions,
+): ContinuousFeedDriver {
+  const intervalMs = Math.max(120, opts.intervalMs ?? 240);
+  let active = false;
+  let inFlight = false;
+  let timerId: number | null = null;
+  let activeKind: string | null = null;
+
+  const clearTimer = () => {
+    if (timerId !== null) {
+      opts.cancel(timerId);
+      timerId = null;
+    }
+  };
+
+  const stop = () => {
+    const wasActive = active;
+    active = false;
+    activeKind = null;
+    clearTimer();
+    if (wasActive) opts.onStop?.();
+  };
+
+  const tick = () => {
+    if (!active || inFlight || !activeKind) return;
+    const kind = activeKind;
+    if (opts.getAvailableCount(kind) < 1) {
+      stop();
+      return;
+    }
+    inFlight = true;
+    void opts
+      .step(kind)
+      .then((ok) => {
+        inFlight = false;
+        if (!active || activeKind !== kind || !ok || opts.getAvailableCount(kind) < 1) {
+          stop();
+          return;
+        }
+        clearTimer();
+        timerId = opts.schedule(() => {
+          timerId = null;
+          tick();
+        }, intervalMs);
+      })
+      .catch(() => {
+        inFlight = false;
+        stop();
+      });
+  };
+
+  return {
+    start: (kind: string) => {
+      if (active && activeKind === kind) return;
+      if (inFlight) return;
+      if (opts.getAvailableCount(kind) < 1) return;
+      active = true;
+      activeKind = kind;
+      clearTimer();
+      tick();
+    },
+    stop,
+    isActive: () => active,
+  };
+}
 
 const PetCompanion3D = lazy(() =>
   import("./pet-companion-3d.js").then((m) => ({ default: m.PetCompanion3D })),
@@ -122,12 +204,12 @@ const COPY: Record<
 > = {
   vi: {
     title: "Thú đồng hành",
-    subtitle: "Hoàn thành bài học, ôn thẻ SRS và thử thách ôn tập để nhận thức ăn chăm sóc bạn đồng hành.",
+    subtitle: "Học bài, nhận thức ăn, nâng cấp thú đồng hành.",
     authPrompt: "Đăng nhập để nhận nuôi và lưu tiến trình bạn đồng hành của bạn.",
     signIn: "Đăng nhập",
     register: "Tạo tài khoản",
     adoptHeading: "Chọn bạn đồng hành đầu tiên",
-    adoptSubheading: "Mỗi bạn nhận sẵn 2 phần Hạt Sao để khởi đầu hành trình.",
+    adoptSubheading: "Nhận sẵn 2 Hạt Sao khởi đầu.",
     chooseSpecies: "Chọn loài đồng hành",
     nameLabel: "Tên bạn đồng hành",
     namePlaceholder: "Ví dụ: Sao Mai, Mực Xanh...",
@@ -135,12 +217,12 @@ const COPY: Record<
     adopting: "Đang nhận nuôi...",
     hunger: "Độ no",
     mood: "Tâm trạng",
-    bondXp: "Gắn kết XP",
-    maxStage: "Cấp tối đa",
-    foodTray: "Túi thức ăn học tập",
+    bondXp: "XP",
+    maxStage: "Tối đa",
+    foodTray: "Thức ăn",
     feed: "Cho ăn",
     emptyBag: "Hết",
-    missionsTitle: "Nhiệm vụ nhận thức ăn",
+    missionsTitle: "Nhiệm vụ",
     daily: "Hằng ngày",
     weekly: "Hằng tuần",
     claim: "Nhận quà",
@@ -192,12 +274,12 @@ const COPY: Record<
   },
   en: {
     title: "Companion Sanctuary",
-    subtitle: "Complete lessons, SRS reviews, and vocabulary sprints to earn food and evolve your study companion.",
+    subtitle: "Study to earn food and evolve your companion.",
     authPrompt: "Sign in to adopt a study companion and keep your mission food inventory synced.",
     signIn: "Sign in",
     register: "Create account",
     adoptHeading: "Adopt your study companion",
-    adoptSubheading: "Starts with 2 Star Kibble portions in your bag.",
+    adoptSubheading: "Starts with 2 Star Kibble portions.",
     chooseSpecies: "Choose species",
     nameLabel: "Companion name",
     namePlaceholder: "e.g. Nova, Inkling...",
@@ -205,12 +287,12 @@ const COPY: Record<
     adopting: "Adopting...",
     hunger: "Hunger",
     mood: "Mood",
-    bondXp: "Bond XP",
-    maxStage: "Max stage",
-    foodTray: "Study food bag",
+    bondXp: "XP",
+    maxStage: "Max",
+    foodTray: "Food",
     feed: "Feed",
     emptyBag: "Empty",
-    missionsTitle: "Food missions",
+    missionsTitle: "Missions",
     daily: "Daily",
     weekly: "Weekly",
     claim: "Claim",
@@ -262,22 +344,22 @@ const COPY: Record<
   },
   zh: {
     title: "学习伙伴",
-    subtitle: "完成课程、记忆卡复习和词汇挑战赢取食粮，陪伴你的学习伙伴共同成长。",
+    subtitle: "学习赢取食粮，陪伴伙伴成长。",
     authPrompt: "登录后即可领养学习伙伴并同步每日任务食粮库存。",
     signIn: "登录",
     register: "注册",
     adoptHeading: "选择你的第一位学习伙伴",
-    adoptSubheading: "领养即赠 2 份星辰脆粮开启旅程。",
+    adoptSubheading: "领养即赠 2 份星辰脆粮。",
     chooseSpecies: "选择伙伴形态",
     nameLabel: "伙伴名称",
     namePlaceholder: "例如：星岚、墨羽...",
     adoptCta: "立即领养",
     adopting: "领养中...",
     hunger: "饱腹度",
-    mood: "心情值",
-    bondXp: "亲密经验",
-    maxStage: "已达最高阶",
-    foodTray: "学习食粮袋",
+    mood: "心情",
+    bondXp: "XP",
+    maxStage: "满级",
+    foodTray: "食粮",
     feed: "喂食",
     emptyBag: "已空",
     missionsTitle: "食粮任务",
@@ -699,6 +781,8 @@ export function PetCompanionPage({
 
   const [overrideSnapshot, setOverrideSnapshot] = useState<PetSnapshot | null>(null);
   const snapshot = overrideSnapshot ?? snapshotReq.data ?? initialSnapshot ?? null;
+  const snapshotRef = useRef<PetSnapshot | null>(snapshot);
+  snapshotRef.current = snapshot;
 
   useEffect(() => {
     setOverrideSnapshot(null);
@@ -711,6 +795,7 @@ export function PetCompanionPage({
   const [actionError, setActionError] = useState<DisplayError>("");
   const [feedPulse, setFeedPulse] = useState(0);
   const [lastFedKind, setLastFedKind] = useState<FoodKind | null>(null);
+  const [holdingFoodKind, setHoldingFoodKind] = useState<FoodKind | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
   const [previewTier, setPreviewTier] = useState<number | null>(null);
   const [petReaction, setPetReaction] = useState<string | null>(null);
@@ -721,6 +806,21 @@ export function PetCompanionPage({
   const [extraSpecies, setExtraSpecies] = useState<PetSpecies>("dark_emperor_dragon");
   const [extraName, setExtraName] = useState("");
   const [adoptError, setAdoptError] = useState<DisplayError>("");
+  const holdDriverRef = useRef<ContinuousFeedDriver | null>(null);
+  const pointerFedRef = useRef(false);
+  const holdSessionCountRef = useRef(0);
+
+  useEffect(() => {
+    const stopHold = () => {
+      holdDriverRef.current?.stop();
+      setHoldingFoodKind(null);
+    };
+    window.addEventListener("blur", stopHold);
+    return () => {
+      window.removeEventListener("blur", stopHold);
+      holdDriverRef.current?.stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -864,42 +964,84 @@ export function PetCompanionPage({
     }
   };
 
-  const handleFeed = async (foodKind: FoodKind, count = 1) => {
-    if (busyAction) return;
+  const feedSingleStep = async (foodKind: FoodKind, accumulate: boolean): Promise<boolean> => {
+    const latest = snapshotRef.current;
+    if (!latest || (latest.inventory?.[foodKind] ?? 0) < 1 || latest.pet?.lockState?.isLocked) {
+      return false;
+    }
     setActionError("");
     setBusyAction(`feed:${foodKind}`);
     try {
-      let currentSnapshot = snapshot;
-      let fedCount = 0;
-      const maxLoops = Math.min(3, Math.max(1, count));
-      for (let i = 0; i < maxLoops; i++) {
-        if (i > 0 && (currentSnapshot?.inventory?.[foodKind] ?? 0) < 1) break;
-        currentSnapshot = await feedPet({
-          foodKind,
-          requestId: crypto.randomUUID(),
-        });
-        fedCount += 1;
-        setOverrideSnapshot(currentSnapshot);
-        setLastFedKind(foodKind);
-        setFeedPulse((n) => n + 1);
-      }
-      if (fedCount > 0) {
-        const spec = FOOD_CATALOG[foodKind];
-        const foodLabel = spec.label[locale];
-        const hungerGain = spec.hungerDelta * fedCount;
-        const xpGain = spec.bondXpDelta * fedCount;
-        setFeedNotice(
-          locale === "vi"
-            ? `Đã cho ăn ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}: +${hungerGain} độ no, +${xpGain} XP.`
-            : locale === "zh"
-              ? `已喂食 ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}：+${hungerGain} 饱腹度，+${xpGain} XP。`
-              : `Fed ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}: +${hungerGain} hunger, +${xpGain} XP.`,
-        );
-      }
+      const nextSnapshot = await feedPet({
+        foodKind,
+        requestId: crypto.randomUUID(),
+      });
+      snapshotRef.current = nextSnapshot;
+      setOverrideSnapshot(nextSnapshot);
+      setLastFedKind(foodKind);
+      setFeedPulse((n) => n + 1);
+      const fedCount = accumulate ? (holdSessionCountRef.current += 1) : 1;
+      const spec = FOOD_CATALOG[foodKind];
+      const foodLabel = spec.label[locale];
+      const hungerGain = spec.hungerDelta * fedCount;
+      const xpGain = spec.bondXpDelta * fedCount;
+      setFeedNotice(
+        locale === "vi"
+          ? `Đã cho ăn ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}: +${hungerGain} độ no, +${xpGain} XP.`
+          : locale === "zh"
+            ? `已喂食 ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}：+${hungerGain} 饱腹度，+${xpGain} XP。`
+            : `Fed ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}: +${hungerGain} hunger, +${xpGain} XP.`,
+      );
+      return true;
     } catch (err) {
       setActionError(err as DisplayError);
+      return false;
     } finally {
       setBusyAction(null);
+    }
+  };
+
+  const stopContinuousFeed = () => {
+    holdDriverRef.current?.stop();
+    setHoldingFoodKind(null);
+  };
+
+  const startContinuousFeed = (foodKind: FoodKind) => {
+    if (busyAction && !holdingFoodKind) return;
+    const latest = snapshotRef.current;
+    if (!latest || (latest.inventory?.[foodKind] ?? 0) < 1 || latest.pet?.lockState?.isLocked) {
+      return;
+    }
+    holdDriverRef.current?.stop();
+    holdSessionCountRef.current = 0;
+    setHoldingFoodKind(foodKind);
+    const driver = createContinuousFeedDriver({
+      step: (kind) => feedSingleStep(kind as FoodKind, true),
+      schedule: (fn, ms) => window.setTimeout(fn, ms),
+      cancel: (id) => window.clearTimeout(id),
+      getAvailableCount: (kind) => {
+        const cur = snapshotRef.current;
+        if (!cur || cur.pet?.lockState?.isLocked) return 0;
+        return cur.inventory?.[kind as FoodKind] ?? 0;
+      },
+      intervalMs: 240,
+      onStop: () => setHoldingFoodKind(null),
+    });
+    holdDriverRef.current = driver;
+    driver.start(foodKind);
+  };
+
+  const handleFeed = async (foodKind: FoodKind, count = 1) => {
+    if (count === 1 && pointerFedRef.current) {
+      pointerFedRef.current = false;
+      return;
+    }
+    if (busyAction) return;
+    holdSessionCountRef.current = 0;
+    const loops = Math.min(3, Math.max(1, count));
+    for (let i = 0; i < loops; i++) {
+      const ok = await feedSingleStep(foodKind, loops > 1);
+      if (!ok) break;
     }
   };
 
@@ -1302,9 +1444,15 @@ export function PetCompanionPage({
                 )}
               </div>
               <div className="pet-stage-pills" aria-live="polite">
-                <span className="badge" data-testid="pet-evolution-badge">
+                <span className="badge" data-testid="pet-evolution-badge" title={displayedTierSpec.labels[locale]}>
                   <StageIcon stage={displayedTierSpec.baseStage} />
-                  <span>{displayedTierSpec.labels[locale]}</span>
+                  <span>
+                    {locale === "vi"
+                      ? `Cấp ${displayedTierSpec.tierNumber}`
+                      : locale === "zh"
+                        ? `${displayedTierSpec.tierNumber}级`
+                        : `Lv ${displayedTierSpec.tierNumber}`}
+                  </span>
                 </span>
                 {previewTier !== null && previewTier > activeTierSpec.tierIndex && (
                   <button
@@ -1369,7 +1517,7 @@ export function PetCompanionPage({
                 <div>
                   <h2>{snapshot.pet.petName}</h2>
                   <p className="muted">
-                    {speciesLoreSubtitle(snapshot.pet.species, displayedTierSpec.tierIndex, locale)}
+                    {copy.species[snapshot.pet.species].name}
                   </p>
                 </div>
                 <button
@@ -1483,16 +1631,25 @@ export function PetCompanionPage({
                     const spec = FOOD_CATALOG[kind];
                     const qty = snapshot.inventory[kind] ?? 0;
                     const busy = busyAction === `feed:${kind}`;
+                    const holding = holdingFoodKind === kind;
+                    const disabled =
+                      qty < 1 ||
+                      (busyAction !== null && !holding) ||
+                      Boolean(snapshot.pet?.lockState?.isLocked);
                     return (
                       <button
                         key={kind}
                         type="button"
-                        className="pet-food-btn"
-                        disabled={
-                          qty < 1 ||
-                          busyAction !== null ||
-                          Boolean(snapshot.pet?.lockState?.isLocked)
-                        }
+                        className={`pet-food-btn ${holding ? "is-holding" : ""}`}
+                        disabled={disabled}
+                        onPointerDown={(e) => {
+                          if (e.button !== 0 || disabled) return;
+                          pointerFedRef.current = true;
+                          startContinuousFeed(kind);
+                        }}
+                        onPointerUp={stopContinuousFeed}
+                        onPointerLeave={stopContinuousFeed}
+                        onPointerCancel={stopContinuousFeed}
                         onClick={() => handleFeed(kind)}
                         data-testid={`feed-${kind}`}
                       >
@@ -1502,7 +1659,7 @@ export function PetCompanionPage({
                         </div>
                         <strong>{spec.label[locale]}</strong>
                         <span className="pet-food-stats">
-                          +{spec.hungerDelta} {copy.hunger} · +{spec.bondXpDelta} XP
+                          +{spec.hungerDelta} · +{spec.bondXpDelta} XP
                         </span>
                         <span
                           className={`pet-food-action ${qty > 0 ? "is-available" : "is-empty"}`}
@@ -1746,6 +1903,14 @@ export function PetCompanionPage({
                   <X size={18} weight="bold" aria-hidden="true" />
                 </button>
               </div>
+
+              <p className="pet-adopt-shared-food-hint" data-testid="pet-adopt-shared-food-hint">
+                {locale === "vi"
+                  ? "Kho thức ăn dùng chung cho mọi thú cưng."
+                  : locale === "zh"
+                    ? "所有宠物共享同一食物库存。"
+                    : "Pet food is shared across all companions."}
+              </p>
 
               {allOwned && (
                 <div className="pet-adopt-status-note is-complete" role="status" data-testid="adopt-all-owned-note">

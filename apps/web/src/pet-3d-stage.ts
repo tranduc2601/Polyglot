@@ -397,25 +397,27 @@ export function createPetSanctuaryStage(
 
   const applyThemeLighting = (species: PetSpecies, tierIndex: number, isLight: boolean) => {
     const pal = PET_SPECIES_3D_LIGHTING[species];
-    scene.environmentIntensity = isLight ? 0.56 : 0.44;
-    hemi.color.setHex(isLight ? 0xffffff : 0xeaf2ff);
-    hemi.groundColor.setHex(isLight ? 0xcbd5e1 : 0x334155);
-    hemi.intensity = isLight ? 0.56 : 0.40;
+    const isDarkDragon = !isLight && species === "dark_emperor_dragon";
+    scene.environmentIntensity = isLight ? 0.56 : isDarkDragon ? 0.78 : 0.44;
+    hemi.color.setHex(isLight ? 0xffffff : isDarkDragon ? 0xf1f5f9 : 0xeaf2ff);
+    hemi.groundColor.setHex(isLight ? 0xcbd5e1 : isDarkDragon ? 0x475569 : 0x334155);
+    hemi.intensity = isLight ? 0.56 : isDarkDragon ? 0.74 : 0.40;
 
-    keyLight.color.setHex(pal.keyHex);
-    keyLight.intensity = isLight ? 1.18 : 1.24;
-    frontFill.intensity = isLight ? 0.58 : 0.52;
-    rimLight.color.setHex(pal.rimHex);
-    rimLight.intensity = isLight ? 0.95 : 1.05;
-    backFill.color.setHex(pal.fillHex);
-    backFill.intensity = isLight ? 0.44 : 0.48;
-    underGlow.color.setHex(pal.glowHex);
+    keyLight.color.setHex(isDarkDragon ? 0xf8fafc : pal.keyHex);
+    keyLight.intensity = isLight ? 1.18 : isDarkDragon ? 1.52 : 1.24;
+    frontFill.intensity = isLight ? 0.58 : isDarkDragon ? 0.82 : 0.52;
+    rimLight.color.setHex(isDarkDragon ? 0xe2e8f0 : pal.rimHex);
+    rimLight.intensity = isLight ? 0.95 : isDarkDragon ? 1.68 : 1.05;
+    backFill.color.setHex(isDarkDragon ? 0xcbd5e1 : pal.fillHex);
+    backFill.intensity = isLight ? 0.44 : isDarkDragon ? 0.88 : 0.48;
+    underGlow.color.setHex(isDarkDragon ? 0x818cf8 : pal.glowHex);
+    underGlow.intensity = isDarkDragon ? 0.58 : 0.36;
     eyeCatchLight.intensity = species === "dark_emperor_dragon" ? 0 : isLight ? 0.42 : 0.50;
 
-    plinthMat.color.setHex(isLight ? 0x3b4c6b : pal.pedestalHex);
-    lowerDaisMat.color.setHex(isLight ? 0x2b3a55 : pal.pedestalHex);
-    goldRingMat.color.setHex(pal.ringHex);
-    sigilMat.opacity = tierIndex === 1 ? 0.88 : isLight ? 0.62 : 0.68;
+    plinthMat.color.setHex(isLight ? 0x3b4c6b : isDarkDragon ? 0x2c2547 : pal.pedestalHex);
+    lowerDaisMat.color.setHex(isLight ? 0x2b3a55 : isDarkDragon ? 0x211b38 : pal.pedestalHex);
+    goldRingMat.color.setHex(isDarkDragon ? 0xa5b4fc : pal.ringHex);
+    sigilMat.opacity = tierIndex === 1 ? 0.88 : isLight ? 0.62 : isDarkDragon ? 0.84 : 0.68;
     lowerDais.visible = tierIndex >= 6;
   };
 

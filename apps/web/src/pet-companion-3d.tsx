@@ -981,6 +981,7 @@ export function PetCompanion3D({
         <div
           ref={canvasWrapRef}
           className={`pet-3d-canvas-wrap ${loadStatus === "loading" ? "is-loading" : "is-ready"}`}
+          data-species={species}
         >
           {loadStatus === "loading" && (
             <BootLoadingOverlay

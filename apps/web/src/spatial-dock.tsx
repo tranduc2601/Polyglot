@@ -231,18 +231,33 @@ export function SpatialDock({
               {locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
             </span>
           </button>
-          {user ? (
+          {user ? (() => {
+            const localizedRole =
+              user.role === "learner"
+                ? locale === "vi"
+                  ? "Học viên"
+                  : locale === "zh"
+                    ? "学员"
+                    : "Learner"
+                : user.role === "admin"
+                  ? locale === "vi"
+                    ? "Quản trị viên"
+                    : locale === "zh"
+                      ? "管理员"
+                      : "Admin"
+                  : user.role;
+            return (
             <div className="moon-user-row">
               <div
                 className="spatial-dock-avatar"
-                title={`${user.name} (${user.role})`}
-                aria-label={`${user.name} (${user.role})`}
+                title={`${user.name} (${localizedRole})`}
+                aria-label={`${user.name} (${localizedRole})`}
               >
                 {user.name.slice(0, 1).toUpperCase()}
               </div>
               <div className="moon-user-info">
                 <strong className="moon-user-name">{user.name}</strong>
-                <span className="moon-user-role">{user.role}</span>
+                <span className="moon-user-role">{localizedRole}</span>
               </div>
               <button
                 type="button"
@@ -259,7 +274,8 @@ export function SpatialDock({
                 <span>{t("logout")}</span>
               </button>
             </div>
-          ) : (
+            );
+          })() : (
             <button
               type="button"
               className="moon-auth-btn moon-login-btn"

@@ -36,7 +36,8 @@ const EN_STOPWORDS = new Set([
   "playwright", "localhost", "port", "info", "warn", "warning", "debug", "todo", "none", "item",
   "items", "data", "value", "type", "name", "string", "number", "boolean", "object", "array",
   "void", "default", "class", "interface", "script", "scripts", "build", "dist", "server",
-  "client", "route", "routes", "check", "checks", "logs", "exitcode",
+  "client", "route", "routes", "check", "checks", "logs", "exitcode", "guardrail", "guardrails",
+  "typecheck", "eslint", "tsconfig", "tsx", "npm", "npx", "cmd", "git", "diff", "commit",
 ]);
 const ZH_STOPCHARS = new Set([
   "的", "了", "是", "在", "有", "不", "这", "那", "也", "和", "就", "都", "而", "及", "与", "着",
@@ -117,6 +118,61 @@ function countBodyWords(body: string, language: UserDocLanguage): number {
   return language === "zh"
     ? (body.match(HAN_CHAR_RE)?.length ?? body.length)
     : body.split(/\s+/).filter(Boolean).length;
+}
+
+function normalizeHeadingKey(raw: string): string {
+  return raw
+    .replace(/^#+\s*/, "")
+    .replace(/[*_`~]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function stripLeadingDuplicateHeading(body: string, heading: string): string {
+  const lines = body.split("\n");
+  const headingKey = normalizeHeadingKey(heading);
+  let idx = 0;
+  while (idx < lines.length && lines[idx]!.trim() === "") idx += 1;
+  if (idx < lines.length && normalizeHeadingKey(lines[idx]!) === headingKey) {
+    idx += 1;
+    while (idx < lines.length && lines[idx]!.trim() === "") idx += 1;
+    return lines.slice(idx).join("\n").trim();
+  }
+  return body.trim();
+}
+
+export function sanitizeStudySections(sections: UserDocReadingSection[]): UserDocReadingSection[] {
+  const seenHeadings = new Set<string>();
+  const out: UserDocReadingSection[] = [];
+  for (const sec of sections) {
+    const heading = cleanSectionHeading(sec.heading, `Section ${out.length + 1}`);
+    const key = normalizeHeadingKey(heading);
+    const body = stripLeadingDuplicateHeading(sec.body, heading);
+    if (seenHeadings.has(key)) continue;
+    seenHeadings.add(key);
+    out.push({
+      ...sec,
+      heading,
+      body,
+    });
+  }
+  return out.length > 0 ? out : sections.slice(0, 1);
+}
+
+export function sanitizeStudyVocabulary(items: UserDocVocabItem[]): UserDocVocabItem[] {
+  const seen = new Set<string>();
+  const out: UserDocVocabItem[] = [];
+  for (const item of items) {
+    const normalized = item.term.trim().toLowerCase();
+    if (!normalized) continue;
+    if (EN_STOPWORDS.has(normalized) || ZH_STOPCHARS.has(normalized)) continue;
+    if (/^[0-9a-f]{7,}$/i.test(normalized)) continue;
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(item);
+  }
+  return out;
 }
 
 export function buildReadingSections(text: string, language: UserDocLanguage): UserDocReadingSection[] {

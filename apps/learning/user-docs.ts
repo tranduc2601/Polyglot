@@ -27,6 +27,8 @@ import {
   gradeQuizSubmission,
   gradeWritingSubmission,
   publicQuizQuestions,
+  sanitizeStudySections,
+  sanitizeStudyVocabulary,
 } from "./user-docs-generator.js";
 
 const HEADER_CTRL_RE = /[\u0000-\u001f\u007f]+/g;
@@ -118,8 +120,8 @@ function toDetail(
     sourceFilename: row.source_filename,
     language: row.language,
     charCount: row.char_count,
-    sections: row.sections,
-    vocabulary: row.vocabulary,
+    sections: sanitizeStudySections(row.sections),
+    vocabulary: sanitizeStudyVocabulary(row.vocabulary),
     quizQuestions: publicQuizQuestions(row.quiz_questions),
     writingPack: row.writing_pack,
     attempts,

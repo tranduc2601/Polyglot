@@ -6734,6 +6734,67 @@ html:root[data-presentation-mode="cinematic"] .spatial-hud-topbar.unified-topbar
     margin: 12px auto 104px;
     gap: 6px 10px;
   }
+
+  html :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget.open .celestial-moon-menu,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu.active {
+    padding: 10px 10px 12px !important;
+    gap: 6px !important;
+    max-height: calc(100dvh - 96px - env(safe-area-inset-bottom) - env(safe-area-inset-top)) !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-items {
+    gap: 5px !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-items .moon-nav-item {
+    min-height: 36px !important;
+    padding: 6px 8px !important;
+    font-size: 12.5px !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-footer {
+    gap: 4px !important;
+    padding-top: 0 !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu .moon-menu-footer .moon-nav-item {
+    min-height: 34px !important;
+    padding: 5px 8px !important;
+    font-size: 12.5px !important;
+  }
+
+  html .celestial-moon-menu .moon-user-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: 2px 0 !important;
+  }
+
+  html .celestial-moon-menu .moon-user-info {
+    flex: 1 1 auto !important;
+    flex-basis: auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html .celestial-moon-menu .moon-user-name {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  html .celestial-moon-menu .moon-auth-btn {
+    flex-shrink: 0 !important;
+    min-height: 36px !important;
+    padding: 6px 10px !important;
+    font-size: 12.5px !important;
+  }
 }
 
 @media (forced-colors: active) {

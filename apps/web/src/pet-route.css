@@ -630,6 +630,7 @@
   align-items: center;
   justify-content: center;
   border: none;
+  border-radius: 22px;
   background: radial-gradient(
     ellipse 64% 26% at 50% 84%,
     rgba(96, 165, 250, 0.16) 0%,
@@ -638,6 +639,35 @@
   touch-action: none;
   cursor: grab;
   user-select: none;
+}
+
+:root:not([data-theme="light"]) .pet-3d-canvas-wrap[data-species="dark_emperor_dragon"] {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(165, 180, 252, 0.34) 0%, rgba(99, 102, 241, 0.22) 38%, rgba(30, 41, 59, 0.42) 72%, transparent 92%),
+    radial-gradient(ellipse 68% 28% at 50% 84%, rgba(148, 163, 184, 0.30) 0%, transparent 76%);
+  box-shadow: inset 0 0 0 1px rgba(165, 180, 252, 0.24), 0 0 36px rgba(99, 102, 241, 0.18);
+}
+
+:root:not([data-theme="light"]) .pet-storybook-2d[data-species="dark_emperor_dragon"] {
+  background: radial-gradient(circle at 50% 46%, rgba(165, 180, 252, 0.32) 0%, rgba(71, 85, 105, 0.28) 54%, rgba(15, 23, 42, 0.56) 92%);
+  box-shadow: inset 0 0 0 1px rgba(165, 180, 252, 0.28);
+}
+
+:root:not([data-theme="light"]) .pet-storybook-2d[data-species="dark_emperor_dragon"] .pet-storybook-art {
+  filter: drop-shadow(0 0 14px rgba(165, 180, 252, 0.46)) drop-shadow(0 0 2px rgba(226, 232, 240, 0.55)) brightness(1.16) contrast(1.06);
+}
+
+.pet-food-btn.is-holding {
+  border-color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 16%, transparent) !important;
+  transform: scale(0.985);
+}
+
+.pet-adopt-shared-food-hint {
+  margin: 0 0 12px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 .pet-3d-canvas-wrap:active {
