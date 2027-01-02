@@ -104,7 +104,13 @@ export async function registerProductFeedback(
   const list = async (
     p: Principal,
     admin: boolean,
-    query: { status?: FeedbackStatus; before?: string; limit?: number },
+    query: {
+      status?: FeedbackStatus;
+      before?: string;
+      limit?: number;
+      page?: number;
+      pageSize?: number;
+    },
   ) => {
     let cursor: Row | undefined;
     if (query.before) {
@@ -118,11 +124,22 @@ export async function registerProductFeedback(
       if (!cursor)
         throw new AppError(404, "FEEDBACK_NOT_FOUND", "Feedback not found.");
     }
-    const limit = query.limit ?? 20;
+    const limit = query.pageSize ?? query.limit ?? 20;
+    const currentPage = query.before ? 1 : (query.page ?? 1);
+    const offset = query.before ? 0 : (currentPage - 1) * limit;
+    const totalRow = (
+      await runRead<{ total: number }>(
+        db,
+        "SELECT count(*)::int AS total FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
+        [admin ? null : p.userId, query.status ?? null, retentionDays],
+      )
+    ).rows[0];
+    const totalCount = Number(totalRow?.total ?? 0);
+    const totalPages = Math.max(1, Math.ceil(totalCount / limit));
     const rows = (
       await runRead<Row>(
         db,
-        "SELECT id, user_id, input_hash, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) AND created_at>=clock_timestamp()-$6*interval '24 hours' ORDER BY created_at DESC,id DESC LIMIT $5",
+        "SELECT id, user_id, input_hash, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) AND created_at>=clock_timestamp()-$6*interval '24 hours' ORDER BY created_at DESC,id DESC LIMIT $5 OFFSET $7",
         [
           admin ? null : p.userId,
           query.status ?? null,
@@ -130,6 +147,7 @@ export async function registerProductFeedback(
           cursor?.id ?? null,
           limit + 1,
           retentionDays,
+          offset,
         ],
       )
     ).rows;
@@ -138,6 +156,10 @@ export async function registerProductFeedback(
     return {
       items: selected.map(view),
       nextCursor: hasMore ? selected.at(-1)!.id : null,
+      page: currentPage,
+      pageSize: limit,
+      totalCount,
+      totalPages,
     };
   };
   app.post<{ Body: ProductFeedbackInput }>(
@@ -259,13 +281,21 @@ export async function registerProductFeedback(
       status: { type: "string", enum: feedbackStatuses },
       before: uuid,
       limit: { type: "integer", minimum: 1, maximum: 50 },
+      page: { type: "integer", minimum: 1, maximum: 10000 },
+      pageSize: { type: "integer", minimum: 1, maximum: 50 },
     },
     [],
   );
   for (const admin of [false, true]) {
     const prefix = admin ? "/v1/admin/feedback" : "/v1/feedback";
     app.get<{
-      Querystring: { status?: FeedbackStatus; before?: string; limit?: number };
+      Querystring: {
+        status?: FeedbackStatus;
+        before?: string;
+        limit?: number;
+        page?: number;
+        pageSize?: number;
+      };
     }>(prefix, { schema: { querystring: querySchema } }, async (req) => {
       const p = principalOf(req, secret);
       if (admin) requireRole(p, "admin");

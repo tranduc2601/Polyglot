@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { promisify } from "node:util";
 import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
@@ -753,6 +753,35 @@ export function createGatewayApp(options: {
       payload,
     };
   }
+  const onlineActivitySalt = randomBytes(16).toString("hex");
+  const onlineActivityWindowMs = 5 * 60 * 1000;
+  const onlineActivityMaxEntries = 50000;
+  const onlineActivitySeen = new Map<string, number>();
+  function pruneOnlineActivity(nowMs: number) {
+    const cutoff = nowMs - onlineActivityWindowMs;
+    for (const [hash, ts] of onlineActivitySeen) {
+      if (ts < cutoff) onlineActivitySeen.delete(hash);
+    }
+  }
+  function recordAnonymousOnlineActivity(userId: string) {
+    const nowMs = Date.now();
+    const hashed = createHash("sha256")
+      .update(`${onlineActivitySalt}:${userId}`)
+      .digest("hex");
+    onlineActivitySeen.set(hashed, nowMs);
+    if (onlineActivitySeen.size > onlineActivityMaxEntries) {
+      pruneOnlineActivity(nowMs);
+      while (onlineActivitySeen.size > onlineActivityMaxEntries) {
+        const oldest = onlineActivitySeen.keys().next().value;
+        if (!oldest) break;
+        onlineActivitySeen.delete(oldest);
+      }
+    }
+  }
+  function getAnonymousOnlineCount(): number {
+    pruneOnlineActivity(Date.now());
+    return onlineActivitySeen.size;
+  }
   async function inspect(token: string, request: FastifyRequest) {
     const cached = verifiedSessions.get(request);
     if (cached) return cached;
@@ -771,11 +800,13 @@ export function createGatewayApp(options: {
         response.payload.error?.code ?? "UNAUTHENTICATED",
         response.payload.error?.message ?? "Vui lòng đăng nhập.",
       );
-    return response.payload.data as {
+    const sessionData = response.payload.data as {
       principal: Principal;
       user: User;
       sessionProof?: SessionProof;
     };
+    recordAnonymousOnlineActivity(sessionData.principal.userId);
+    return sessionData;
   }
   function isMaintenanceModeEnabled(): boolean {
     const raw = process.env.POLYGLOT_MAINTENANCE_MODE?.trim().toLowerCase();
@@ -1281,6 +1312,15 @@ export function createGatewayApp(options: {
       } catch (error) {
         if (!(error instanceof AppError && error.status === 401)) throw error;
       }
+    }
+    if (canonicalPathname === "/admin/online-activity" && request.method === "GET") {
+      reply.header("cache-control", "private, no-store");
+      return {
+        data: {
+          activeOnlineCount: getAnonymousOnlineCount(),
+          windowMinutes: 5,
+        },
+      };
     }
     if (canonicalPathname === "/me/export" && request.method === "GET") {
       if (!token) {

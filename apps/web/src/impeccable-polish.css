@@ -168,8 +168,8 @@ h1,
   padding: 12px 20px 104px !important;
 }
 
-:root[data-presentation-mode="cinematic"] main#main-content,
-:root[data-presentation-mode="basic"] main#main-content {
+:root[data-presentation-mode="cinematic"]:not([data-admin-flat="true"]) main#main-content,
+:root[data-presentation-mode="basic"]:not([data-admin-flat="true"]) main#main-content {
   max-width: 1180px !important;
   margin-inline: auto !important;
   width: 100%;
@@ -2991,6 +2991,10 @@ html:root[data-presentation-mode="basic"] .app-shell .workspace {
   width: 100% !important;
   max-width: min(1240px, 100%) !important;
   box-sizing: border-box !important;
+}
+
+html:root[data-admin-flat="true"][data-presentation-mode="basic"] .app-shell .workspace {
+  max-width: none !important;
 }
 
 .basic-floating-dock {
