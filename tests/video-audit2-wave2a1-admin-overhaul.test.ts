@@ -344,3 +344,75 @@ test("VID-32f: Curriculum content manager renders structured visual form control
   assert.match(html, /<select[^>]*name="courseLanguage"/);
   assert.match(html, /<select[^>]*name="lessonSkill"/);
 });
+
+test("VID-32g: #admin suppresses duplicate feedback heading and enforces Light/Dark card contrast tokens", async () => {
+  const embeddedHtml = renderToStaticMarkup(
+    React.createElement(
+      AppContext.Provider,
+      { value: makeContext("vi", makeAdminUser("vi")) },
+      React.createElement(AdminProductFeedback as React.ComponentType<{ embedded?: boolean }>, {
+        embedded: true,
+      }),
+    ),
+  );
+  const embeddedHeadingMatches = embeddedHtml.match(/<h2[^>]*>[\s\S]*?Góp ý hệ thống[\s\S]*?<\/h2>/g) ?? [];
+  assert.equal(
+    embeddedHeadingMatches.length,
+    0,
+    "Embedded AdminProductFeedback must omit duplicate inner Góp ý hệ thống heading",
+  );
+  assert.match(embeddedHtml, /aria-label="Góp ý hệ thống"/);
+
+  const standaloneHtml = renderToStaticMarkup(
+    React.createElement(
+      AppContext.Provider,
+      { value: makeContext("vi", makeAdminUser("vi")) },
+      React.createElement(AdminProductFeedback),
+    ),
+  );
+  const standaloneHeadingMatches = standaloneHtml.match(/<h2[^>]*>[\s\S]*?Góp ý hệ thống[\s\S]*?<\/h2>/g) ?? [];
+  assert.equal(standaloneHeadingMatches.length, 1);
+
+  const adminSrc = await readFile(join(ROOT, "apps/web/src/admin.tsx"), "utf8");
+  assert.match(
+    adminSrc,
+    /<AdminProductFeedback\b[^>]*\bembedded\b/,
+    "admin.tsx must pass embedded prop to AdminProductFeedback",
+  );
+
+  const polishCss = await readFile(join(ROOT, "apps/web/src/impeccable-polish.css"), "utf8");
+  const adminCss = await readFile(join(ROOT, "apps/web/src/admin-route.css"), "utf8");
+
+  assert.equal(/!important/.test(adminCss), false, "admin-route.css must keep zero !important");
+  assert.equal(
+    /#(?:f59e0b|d97706|b45309|fbbf24|fcd34d|fde68a|fffbeb)|\bamber\b/i.test(adminCss),
+    false,
+    "admin-route.css must keep zero amber tokens",
+  );
+  assert.equal(
+    /border-left:\s*4px/i.test(adminCss),
+    false,
+    "admin-route.css must keep zero border-left: 4px",
+  );
+
+  assert.match(
+    polishCss,
+    /html\[data-admin-flat="true"\][^{]*\.admin-workspace\s+\.product-feedback\s+\.feedback-item\s*\{[^}]*background:\s*#(?:FFFFFF|F8FAFC)\s*!important;/i,
+    "impeccable-polish.css must override Light Mode #admin feedback card background",
+  );
+  assert.match(
+    polishCss,
+    /html\[data-admin-flat="true"\][^{]*\.admin-workspace\s+\.product-feedback\s+\.feedback-message-text\s*\{[^}]*color:\s*#0F172A\s*!important;/i,
+    "impeccable-polish.css must set high-contrast Light Mode feedback body foreground",
+  );
+  assert.match(
+    polishCss,
+    /html\[data-admin-flat="true"\][^{]*\.admin-workspace\s+\.product-feedback\s+\.feedback-item\s+time\s*\{[^}]*color:\s*#(?:475569|334155)\s*!important;/i,
+    "impeccable-polish.css must set accessible Light Mode feedback metadata timestamp color",
+  );
+  assert.match(
+    polishCss,
+    /html\[data-admin-flat="true"\]\[data-theme="dark"\][^{]*\.admin-workspace\s+\.product-feedback\s+\.feedback-item\s*\{[^}]*background:\s*#0D1117\s*!important;/i,
+    "impeccable-polish.css must define Dark Mode #admin feedback card background",
+  );
+});

@@ -349,7 +349,11 @@ export function ProductFeedbackForm() {
     </section>
   );
 }
-export function AdminProductFeedback() {
+export function AdminProductFeedback({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const statusFilterId = useId();
   const pageSizeId = useId();
   const { locale, t } = useApp(),
@@ -407,8 +411,11 @@ export function AdminProductFeedback() {
   const currentPage = data.data?.page ?? page;
   const totalPages = Math.max(1, data.data?.totalPages ?? 1);
   return (
-    <section className="card product-feedback admin-surface-panel">
-      <h2>{copy.title}</h2>
+    <section
+      className="card product-feedback admin-surface-panel"
+      aria-label={embedded ? copy.title : undefined}
+    >
+      {!embedded && <h2>{copy.title}</h2>}
       <div className="admin-feedback-toolbar">
         <label htmlFor={statusFilterId}>
           {copy.filter}
