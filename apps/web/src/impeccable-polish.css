@@ -2984,13 +2984,17 @@ html:root[data-presentation-mode="cinematic"] .app-footer {
   display: inline-flex !important;
   align-items: center !important;
 }
-:root[data-presentation-mode="basic"]:not([data-admin-flat="true"]) .workspace,
-html:root[data-presentation-mode="basic"]:not([data-admin-flat="true"]) .app-shell .workspace {
+:root[data-presentation-mode="basic"] .workspace,
+html:root[data-presentation-mode="basic"] .app-shell .workspace {
   margin-left: auto !important;
   margin-right: auto !important;
   width: 100% !important;
   max-width: min(1240px, 100%) !important;
   box-sizing: border-box !important;
+}
+
+html:root[data-admin-flat="true"][data-presentation-mode="basic"] .app-shell .workspace {
+  max-width: none !important;
 }
 
 .basic-floating-dock {
