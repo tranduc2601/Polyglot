@@ -338,11 +338,11 @@ html:root[data-admin-flat="true"] main#main-content {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-left: 4px solid var(--admin-accent);
+  border-color: var(--admin-accent);
 }
 
 .admin-alert-corner.has-open {
-  border-left-color: var(--admin-danger);
+  border-color: var(--admin-danger);
   background: var(--admin-danger-soft);
 }
 
