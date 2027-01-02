@@ -15,6 +15,7 @@ import {
   SHELL_SECONDARY_ROUTE_SET,
   prefetchRouteChunk,
   resolveDockRouteLabel,
+  resolvePopoverRouteLabel,
   resolvePracticeMoreLabel,
   usePetAttentionCount,
 } from "./shell/dock-config.js";
@@ -131,7 +132,7 @@ export function FloatingGlassDock({
                     : normalizedPage === route ||
                       (route === "exams" && normalizedPage === "mock-exams") ||
                       (route === "mock-exams" && normalizedPage === "exams");
-              const text = resolveDockRouteLabel(route, labelKey, locale, t);
+              const text = resolvePopoverRouteLabel(route, labelKey, locale, t);
               return (
                 <button
                   key={route}

@@ -1025,12 +1025,12 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
             ))}
           </div>
         )}
-        <div className="srs-studio-controls" style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px", alignItems: "center" }}>
+        <div className="srs-studio-controls">
           {(["all", "due", "mined", ...(activeLang === "zh" ? ["hanzi" as const] : [])] as const).map((f) => (
             <button
               key={f}
               type="button"
-              className={`mini-pill ${deckFilter === f ? "active" : ""}`}
+              className={`srs-control-btn ${deckFilter === f ? "active" : ""}`}
               aria-pressed={deckFilter === f}
               onClick={() => {
                 setDeckFilter(f);
@@ -1046,7 +1046,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
           <button
             type="button"
             data-testid="srs-cram-toggle"
-            className={`mini-pill ${cramMode ? "active" : ""}`}
+            className={`srs-control-btn ${cramMode ? "active" : ""}`}
             aria-pressed={cramMode}
             onClick={() => {
               setCramMode((v) => !v);
@@ -1060,18 +1060,18 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
           <button
             type="button"
             data-testid="srs-autoplay-toggle"
-            className={`mini-pill ${autoPlayAudio ? "active" : ""}`}
+            className={`srs-control-btn ${autoPlayAudio ? "active" : ""}`}
             aria-pressed={autoPlayAudio}
             onClick={toggleAutoPlayAudio}
           >
-            <AppIcon name="volume" size={13} />
+            <AppIcon name="volume" size={14} />
             <span>{c.autoAudioLabel}</span>
           </button>
           {(canUndoLocal || deckState.data?.canUndo) && (
             <button
               type="button"
               data-testid="srs-undo-btn"
-              className="mini-pill"
+              className="srs-control-btn"
               disabled={saving}
               onClick={() => void handleUndo()}
             >
@@ -1103,7 +1103,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
               {appCtx && (
                 <button
                   type="button"
-                  className="primary"
+                  className="primary srs-inline-action"
                   onClick={() => appCtx.go("courses")}
                 >
                   {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Open Courses"}
@@ -1111,23 +1111,23 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
               )}
             </div>
           )}
-          {saveError && <div data-testid="srs-review-error"><Alert>{saveError}</Alert><button type="button" data-testid="srs-review-retry" disabled={saving} onClick={() => void rateCard("easy")}>{copy[locale].retry}</button></div>}
+          {saveError && <div data-testid="srs-review-error"><Alert>{saveError}</Alert><button type="button" className="srs-inline-action" data-testid="srs-review-retry" disabled={saving} onClick={() => void rateCard("easy")}>{copy[locale].retry}</button></div>}
           {!deckState.loading && !deckState.error && cards.length > 0 && (!isComplete && currentCard ? (
             <>
               {microCardIds && (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "8px", fontSize: "0.82rem" }}>
+                <div className="srs-micro-banner">
                   <span>
                     {locale === "vi" ? "Chế độ ôn nhanh 3 phút FSRS-5" : locale === "zh" ? "FSRS-5 3分钟极速复习模式" : "FSRS-5 3-min micro-session"}
                   </span>
                   <button
                     type="button"
+                    className="srs-control-btn"
                     onClick={() => {
                       setMicroCardIds(null);
                       setCurrentIndex(0);
                       setIsFlipped(false);
                       setIsComplete(false);
                     }}
-                    style={{ padding: "3px 10px", borderRadius: "8px", border: "1px solid var(--border)", cursor: "pointer" }}
                   >
                     {locale === "vi" ? "Hiện tất cả thẻ" : locale === "zh" ? "显示全部卡片" : "All cards"}
                   </button>
@@ -1241,13 +1241,13 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
 
               {/* 4-Grade FSRS Rating Buttons */}
               <div className="srs-rating-container">
-                <div className="srs-rating-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <div className="srs-rating-label">
                   <span>{c.ratingTitle}</span>
                   {currentCard.source === "server" && (
-                    <span style={{ display: "inline-flex", gap: "6px" }}>
+                    <span className="srs-lifecycle-actions">
                       <button
                         type="button"
-                        className="mini-pill"
+                        className="srs-control-btn"
                         disabled={saving || !!pendingReview.current}
                         onClick={() => void handleCardLifecycle("buried")}
                       >
@@ -1255,7 +1255,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                       </button>
                       <button
                         type="button"
-                        className="mini-pill"
+                        className="srs-control-btn"
                         disabled={saving || !!pendingReview.current}
                         onClick={() => void handleCardLifecycle("suspended")}
                       >
@@ -1264,7 +1264,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                     </span>
                   )}
                 </div>
-                <div className="srs-rating-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+                <div className="srs-rating-grid">
                   <button
                     type="button"
                     className="srs-rate-btn srs-rate-forgot"
@@ -1280,7 +1280,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                     disabled={saving || !!pendingReview.current}
                     onClick={() => void rateCard("hard")}
                   >
-                    <strong><span className="score-status-dot" style={{ backgroundColor: "#FB923C" }} /> 2 · {c.hard}</strong>
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#818CF8" }} /> 2 · {c.hard}</strong>
                     <span>({c.hardSub})</span>
                   </button>
                   <button
@@ -1289,7 +1289,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                     disabled={saving || !!pendingReview.current}
                     onClick={() => void rateCard("good")}
                   >
-                    <strong><span className="score-status-dot" style={{ backgroundColor: "#38BDF8" }} /> 3 · {c.good}</strong>
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#0EA5E9" }} /> 3 · {c.good}</strong>
                     <span>({c.goodSub})</span>
                   </button>
                   <button
@@ -1298,7 +1298,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                     disabled={saving || !!pendingReview.current}
                     onClick={() => void rateCard("easy")}
                   >
-                    <strong><span className="score-status-dot" style={{ backgroundColor: "#34D399" }} /> 4 · {c.easy}</strong>
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#10B981" }} /> 4 · {c.easy}</strong>
                     <span>({c.easySub})</span>
                   </button>
                 </div>
@@ -1340,6 +1340,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                   <button
                     type="button"
                     data-testid="srs-redrill-missed"
+                    className="srs-inline-action srs-inline-action-danger"
                     onClick={() => {
                       setReDrillIds(missedCardIds);
                       setCurrentIndex(0);
@@ -1347,45 +1348,20 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                       setRatings({});
                       setIsComplete(false);
                     }}
-                    style={{
-                      background: "rgba(244, 63, 94, 0.16)",
-                      color: "var(--ink)",
-                      fontWeight: 700,
-                      padding: "0.65rem 1.2rem",
-                      borderRadius: "12px",
-                      border: "1px solid rgba(244, 63, 94, 0.45)",
-                      cursor: "pointer",
-                    }}
                   >
                     {c.reDrillBtn} ({missedCardIds.length})
                   </button>
                 )}
                 <button
                   type="button"
-                  style={{
-                    background: "linear-gradient(135deg, #E11D48 0%, #BE123C 100%)",
-                    color: "#FFFFFF",
-                    fontWeight: 700,
-                    padding: "0.65rem 1.4rem",
-                    borderRadius: "12px",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
+                  className="primary srs-inline-action"
                   onClick={restartFlashcards}
                 >
                   {c.restartBtn}
                 </button>
                 <button
                   type="button"
-                  style={{
-                    background: "rgba(56, 189, 248, 0.15)",
-                    color: "#38BDF8",
-                    fontWeight: 600,
-                    padding: "0.65rem 1.4rem",
-                    borderRadius: "12px",
-                    border: "1px solid rgba(56, 189, 248, 0.35)",
-                    cursor: "pointer",
-                  }}
+                  className="ghost srs-inline-action"
                   onClick={() => setMode("reflex")}
                 >
                   {c.switchReflexBtn}
@@ -1399,17 +1375,17 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
           {!reflexComplete ? (
             <>
               <div className="reflex-header-bar">
-                <span className="reflex-timer-pill" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><AppIcon name="timer" size={14} tone="cyan" />{timer}s</span>
-                <span style={{ fontSize: "13px", color: "var(--muted)" }}>
+                <span className="reflex-timer-pill"><AppIcon name="timer" size={14} tone="cyan" />{timer}s</span>
+                <span className="srs-reflex-counter">
                   {c.cardOf} {reflexIndex + 1} / {reflexChallenges.length}
                 </span>
                 <span className="reflex-score-pill">
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><AppIcon name="star" size={14} tone="amber" />{c.scoreLabel} {reflexScore}</span>
+                  <AppIcon name="star" size={14} tone="sapphire" />{c.scoreLabel} {reflexScore}
                 </span>
               </div>
 
               <div className="reflex-target-card">
-                <span style={{ fontSize: "12px", color: "#38BDF8", fontWeight: 600 }}>
+                <span className="srs-reflex-target-label">
                   {c.reflexTargetLabel}
                 </span>
                 <div className="reflex-target-meaning">
@@ -1476,29 +1452,14 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
               <div className="reflex-actions-row">
                 <button
                   type="button"
-                  style={{
-                    background: "rgba(255, 255, 255, 0.08)",
-                    border: "1px solid rgba(255, 255, 255, 0.15)",
-                    color: "#CBD5E1",
-                    padding: "0.6rem 1.2rem",
-                    borderRadius: "12px",
-                    cursor: "pointer",
-                  }}
+                  className="ghost srs-inline-action"
                   onClick={clearReflexWords}
                 >
                   {c.clearBtn}
                 </button>
                 <button
                   type="button"
-                  style={{
-                    background: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
-                    border: "none",
-                    color: "#070B14",
-                    fontWeight: 700,
-                    padding: "0.6rem 1.6rem",
-                    borderRadius: "12px",
-                    cursor: "pointer",
-                  }}
+                  className="primary srs-inline-action"
                   onClick={checkReflexAnswer}
                 >
                   {c.checkBtn}
@@ -1508,40 +1469,24 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
           ) : (
             <div className="srs-complete-card">
               <div className="srs-celebrate-icon"><AppIcon name="trophy" size={38} tone="cyan" /></div>
-              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "1.4rem", color: "#38BDF8" }}>
+              <h4 className="srs-complete-heading">
                 {c.reflexComplete}
               </h4>
-              <p style={{ margin: "0 0 1rem 0", color: "#CBD5E1" }}>
-                {c.finalScore} <strong style={{ color: "#F43F5E" }}>{reflexScore}</strong>
+              <p className="srs-complete-desc">
+                {c.finalScore} <strong className="srs-score-accent">{reflexScore}</strong>
               </p>
 
               <div className="srs-complete-actions">
                 <button
                   type="button"
-                  style={{
-                    background: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
-                    color: "#070B14",
-                    fontWeight: 700,
-                    padding: "0.65rem 1.4rem",
-                    borderRadius: "12px",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
+                  className="primary srs-inline-action"
                   onClick={restartReflexGame}
                 >
                   {c.playAgain}
                 </button>
                 <button
                   type="button"
-                  style={{
-                    background: "rgba(225, 29, 72, 0.14)",
-                    color: "#F43F5E",
-                    fontWeight: 600,
-                    padding: "0.65rem 1.4rem",
-                    borderRadius: "12px",
-                    border: "1px solid rgba(225, 29, 72, 0.35)",
-                    cursor: "pointer",
-                  }}
+                  className="ghost srs-inline-action"
                   onClick={() => setMode("flashcards")}
                 >
                   {c.tabFlashcards}
@@ -1682,40 +1627,39 @@ function AdaptiveDailyLoopCard({
     <div
       className="card adaptive-daily-loop-card"
       data-testid="adaptive-daily-session-card"
-      style={{ marginBottom: 0, padding: "20px", display: "grid", gap: "14px" }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <h3 style={{ display: "inline-flex", alignItems: "center", gap: "8px", margin: 0 }}>
+      <div className="srs-session-header">
+        <h3 className="srs-session-title">
           <AppIcon name="target" size={18} />
           <span>{t.title}</span>
         </h3>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Badge>
+        <div className="srs-metrics-row">
+          <span className="srs-metric-chip">
             {t.est}: {payload.session.estimatedMinutes} {t.mins}
-          </Badge>
+          </span>
           {payload.recoveryMode && (
-            <Badge>
+            <span className="srs-metric-chip">
               {t.recovery} ({payload.deferredCount} {t.deferred})
-            </Badge>
+            </span>
           )}
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-        <Badge>{t.consolidation}: {payload.session.counts.consolidation}</Badge>
-        <Badge>{t.frontier}: {payload.session.counts.frontier}</Badge>
-        <Badge>{t.rescue}: {payload.session.counts.rescue}</Badge>
+      <div className="srs-metrics-row">
+        <span className="srs-metric-chip">{t.consolidation}: {payload.session.counts.consolidation}</span>
+        <span className="srs-metric-chip">{t.frontier}: {payload.session.counts.frontier}</span>
+        <span className="srs-metric-chip">{t.rescue}: {payload.session.counts.rescue}</span>
       </div>
 
       {(payload.activeBridges ?? []).length > 0 && (
         <div className="adaptive-bridge-row">
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <span className="srs-inline-meta">
             <AppIcon name="zap" size={16} />
             <strong>{t.bridgeTitle}:</strong> {payload.activeBridges[0]!.prerequisiteConceptId}
           </span>
           <button
             type="button"
-            className="ghost"
+            className="ghost srs-inline-action"
             onClick={() => go(`lesson/${payload.activeBridges[0]!.bridgeLessonId}`)}
           >
             {t.bridgeBtn}
@@ -1724,12 +1668,12 @@ function AdaptiveDailyLoopCard({
       )}
 
       {(payload.session.slots ?? []).length > 0 && (
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div className="srs-slot-list">
           {(payload.session.slots ?? []).slice(0, 5).map((slot) => (
             <button
               key={slot.id}
               type="button"
-              className="ghost"
+              className="ghost srs-slot-btn"
               disabled={!slot.lessonId}
               onClick={() => slot.lessonId && go(`lesson/${slot.lessonId}`)}
             >
@@ -1739,25 +1683,25 @@ function AdaptiveDailyLoopCard({
         </div>
       )}
 
-      <div style={{ marginTop: "4px", paddingTop: "14px", borderTop: "1px solid var(--border)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+      <div className="srs-session-footer">
+        <div className="srs-session-footer-row">
+          <span className="srs-inline-meta">
             <AppIcon name="star" size={15} />
             <strong>{t.coverageTitle}:</strong> {payload.coverage.masteredCoreCount} / {payload.coverage.coreSetSize} ({payload.coverage.estimatedCoreCoveragePct}%)
           </span>
           <button
             type="button"
-            className="primary"
+            className="primary srs-inline-action"
             disabled={saving || payload.completedToday}
             onClick={handleComplete}
           >
             {payload.completedToday ? t.completedLabel : t.completeBtn}
           </button>
         </div>
-        <small style={{ display: "block", marginTop: "6px", opacity: 0.8 }}>
+        <small className="srs-session-disclaimer">
           {t.disclaimer}
         </small>
-        {doneBanner && <p style={{ marginTop: "6px", marginBottom: 0 }}>{doneBanner}</p>}
+        {doneBanner && <p className="srs-session-done">{doneBanner}</p>}
       </div>
     </div>
   );
@@ -1800,7 +1744,7 @@ function AccountStudyPlan({
       <LoadState {...state} />
       {state.error && (
         <div className="action-row">
-          <button onClick={() => setRetry((n) => n + 1)}>{c.retry}</button>
+          <button type="button" className="srs-inline-action" onClick={() => setRetry((n) => n + 1)}>{c.retry}</button>
         </div>
       )}
       {state.data && !state.loading && !state.error && (
@@ -1814,7 +1758,7 @@ function AccountStudyPlan({
               <Empty>{c.empty}</Empty>
               <button
                 type="button"
-                className="primary"
+                className="primary srs-inline-action"
                 onClick={() => go("courses")}
               >
                 {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Open Courses"}
@@ -1913,7 +1857,7 @@ function AccountStudyPlan({
                         ? checkpointCopy(locale).entryRequired
                         : c.placement}
                     </p>
-                    <button onClick={() => go(`courses/${e.courseId}`)}>
+                    <button type="button" className="primary srs-inline-action" onClick={() => go(`courses/${e.courseId}`)}>
                       {c.start}
                     </button>
                   </>
@@ -1962,11 +1906,12 @@ function AccountStudyPlan({
                 )}
                 <button
                   type="button"
-                  className="preferences-pill-btn"
+                  className="preferences-pill-btn srs-inline-action"
                   onClick={() => go(`courses/${e.courseId}`)}
                   title={c.preferences}
                 >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><AppIcon name="settings" size={16} />{c.preferences}</span>
+                  <AppIcon name="settings" size={16} />
+                  <span>{c.preferences}</span>
                 </button>
               </article>
             ))}

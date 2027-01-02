@@ -8034,9 +8034,10 @@ html:root .spatial-hud-topbar.unified-topbar .learning-lang-picker {
   align-items: center;
   gap: 6px;
   width: fit-content;
+  max-width: 100%;
   margin: 0;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 10px;
   font-size: 0.84rem;
   font-weight: 600;
   color: #0F172A;
@@ -8218,5 +8219,482 @@ html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedba
 
   html[data-admin-flat="true"] .admin-workspace .product-feedback .feedback-item {
     padding: 12px !important;
+  }
+}
+
+.srs-route-shell {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.srs-route-shell .adaptive-daily-loop-card {
+  margin-bottom: 0;
+  padding: 20px 22px;
+  display: grid;
+  gap: 14px;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  color: #0F172A !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06) !important;
+}
+
+.srs-route-shell .srs-session-header,
+.srs-route-shell .srs-session-footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.srs-route-shell .srs-session-title,
+.srs-route-shell .srs-inline-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.srs-route-shell .srs-session-footer {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.srs-route-shell .srs-session-disclaimer {
+  display: block;
+  margin-top: 6px;
+  color: #475569;
+}
+
+.srs-route-shell .srs-session-done {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.srs-route-shell .srs-studio-controls,
+.srs-route-shell .srs-slot-list,
+.srs-route-shell .srs-metrics-row,
+.srs-route-shell .srs-lifecycle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.srs-route-shell .srs-studio-controls {
+  margin-top: 10px;
+}
+
+.srs-route-shell .srs-metric-chip,
+.srs-route-shell .badge,
+.srs-route-shell .srs-eyebrow-badge,
+.srs-route-shell .srs-category-tag,
+.srs-route-shell .reflex-timer-pill,
+.srs-route-shell .reflex-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px !important;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #F1F5F9;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  color: #0F172A;
+  box-shadow: none;
+}
+
+.srs-route-shell .srs-control-btn,
+.srs-route-shell .srs-course-pill-btn,
+.srs-route-shell .srs-slot-btn,
+.srs-route-shell .srs-inline-action,
+.srs-route-shell .preferences-pill-btn,
+.srs-route-shell .srs-audio-btn {
+  width: auto !important;
+  max-width: 100%;
+  min-height: 38px !important;
+  height: auto !important;
+  padding: 7px 14px !important;
+  border-radius: 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  line-height: 1.25;
+  cursor: pointer;
+  box-sizing: border-box;
+  background: #F8FAFC !important;
+  border: 1px solid rgba(15, 23, 42, 0.18) !important;
+  color: #0F172A !important;
+  box-shadow: none !important;
+}
+
+.srs-route-shell .srs-control-btn.active,
+.srs-route-shell .srs-course-pill-btn.is-active {
+  background: #E0F2FE !important;
+  border-color: #0284C7 !important;
+  color: #075985 !important;
+}
+
+.srs-route-shell .primary.srs-inline-action {
+  background: #BE123C linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important;
+  border-color: #BE123C !important;
+  color: #FFFFFF !important;
+}
+
+.srs-route-shell .srs-inline-action-danger {
+  background: #FFE4E6 !important;
+  border-color: #FB7185 !important;
+  color: #9F1239 !important;
+}
+
+.srs-route-shell .srs-mode-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: 12px !important;
+  background: #F1F5F9 !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  padding: 4px;
+  gap: 4px;
+}
+
+.srs-route-shell .srs-mode-tab {
+  width: auto;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 10px !important;
+  color: #334155 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+
+.srs-route-shell .srs-mode-tab.is-active {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+}
+
+.srs-route-shell .quick-srs-widget {
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  color: #0F172A !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+.srs-route-shell .quick-srs-widget::before,
+.srs-route-shell .quick-srs-widget::after {
+  display: none;
+}
+
+.srs-route-shell .srs-widget-title,
+.srs-route-shell .srs-main-term,
+.srs-route-shell .srs-meaning-text,
+.srs-route-shell .reflex-target-meaning,
+.srs-route-shell .srs-complete-heading {
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+.srs-route-shell .srs-widget-desc,
+.srs-route-shell .srs-progress-row,
+.srs-route-shell .srs-card-hint,
+.srs-route-shell .srs-rating-label,
+.srs-route-shell .srs-example-trans,
+.srs-route-shell .srs-reflex-counter,
+.srs-route-shell .srs-complete-desc,
+.srs-route-shell .srs-course-pills span {
+  color: #334155 !important;
+}
+
+.srs-route-shell .srs-card-face,
+.srs-route-shell .srs-complete-card,
+.srs-route-shell .reflex-target-card {
+  border-radius: 12px !important;
+  background: #F8FAFC !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  color: #0F172A !important;
+  box-shadow: none !important;
+  overflow-wrap: anywhere;
+}
+
+.srs-route-shell .srs-example-sentence {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  color: #1E293B !important;
+}
+
+.srs-route-shell .srs-phonetic-badge,
+.srs-route-shell .srs-reflex-target-label {
+  color: #0369A1 !important;
+  font-weight: 700;
+}
+
+.srs-route-shell .srs-score-accent {
+  color: #BE123C;
+}
+
+.srs-route-shell .srs-micro-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
+}
+
+.srs-route-shell .srs-rating-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  text-align: left;
+}
+
+.srs-route-shell .srs-rating-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.srs-route-shell .srs-rate-btn {
+  min-height: 48px;
+  border-radius: 10px !important;
+  background: #F8FAFC !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  color: #0F172A !important;
+}
+
+.srs-route-shell .srs-rate-forgot {
+  background: #FFF1F2 !important;
+  border-color: #FDA4AF !important;
+  color: #9F1239 !important;
+}
+
+.srs-route-shell .srs-rate-hard {
+  background: #EEF2FF !important;
+  border-color: #A5B4FC !important;
+  color: #3730A3 !important;
+}
+
+.srs-route-shell .srs-rate-good {
+  background: #F0F9FF !important;
+  border-color: #7DD3FC !important;
+  color: #075985 !important;
+}
+
+.srs-route-shell .srs-rate-easy {
+  background: #ECFDF5 !important;
+  border-color: #6EE7B7 !important;
+  color: #065F46 !important;
+}
+
+.srs-route-shell .reflex-slot-zone {
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 2px dashed rgba(15, 23, 42, 0.22);
+}
+
+.srs-route-shell .reflex-tile-btn,
+.srs-route-shell .reflex-placed-tile {
+  width: auto;
+  min-height: 38px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  color: #0F172A;
+  box-shadow: none;
+}
+
+.srs-route-shell .course-grid > article {
+  align-items: flex-start;
+  border-radius: 12px !important;
+}
+
+.srs-route-shell .course-grid > article .review-row,
+.srs-route-shell .course-grid > article .course-row {
+  width: 100%;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.srs-route-shell .srs-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  color: #0F172A;
+}
+
+:root[data-theme="dark"] .srs-route-shell .adaptive-daily-loop-card,
+:root[data-theme="dark"] .srs-route-shell .quick-srs-widget,
+:root[data-theme="dark"] .srs-route-shell .srs-empty-state {
+  background: rgba(15, 23, 42, 0.92) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #F8FAFC !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-widget-title,
+:root[data-theme="dark"] .srs-route-shell .srs-main-term,
+:root[data-theme="dark"] .srs-route-shell .srs-meaning-text,
+:root[data-theme="dark"] .srs-route-shell .reflex-target-meaning,
+:root[data-theme="dark"] .srs-route-shell .srs-complete-heading {
+  color: #F8FAFC !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-widget-desc,
+:root[data-theme="dark"] .srs-route-shell .srs-progress-row,
+:root[data-theme="dark"] .srs-route-shell .srs-card-hint,
+:root[data-theme="dark"] .srs-route-shell .srs-rating-label,
+:root[data-theme="dark"] .srs-route-shell .srs-example-trans,
+:root[data-theme="dark"] .srs-route-shell .srs-reflex-counter,
+:root[data-theme="dark"] .srs-route-shell .srs-complete-desc,
+:root[data-theme="dark"] .srs-route-shell .srs-session-disclaimer,
+:root[data-theme="dark"] .srs-route-shell .srs-course-pills span {
+  color: #CBD5E1 !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-card-face,
+:root[data-theme="dark"] .srs-route-shell .srs-complete-card,
+:root[data-theme="dark"] .srs-route-shell .reflex-target-card,
+:root[data-theme="dark"] .srs-route-shell .reflex-slot-zone {
+  background: rgba(30, 41, 59, 0.86) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #F8FAFC !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-example-sentence {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #E2E8F0 !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-metric-chip,
+:root[data-theme="dark"] .srs-route-shell .badge,
+:root[data-theme="dark"] .srs-route-shell .srs-eyebrow-badge,
+:root[data-theme="dark"] .srs-route-shell .srs-category-tag,
+:root[data-theme="dark"] .srs-route-shell .reflex-timer-pill,
+:root[data-theme="dark"] .srs-route-shell .reflex-score-pill {
+  background: rgba(30, 41, 59, 0.90);
+  border-color: rgba(148, 163, 184, 0.30);
+  color: #F1F5F9;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-control-btn,
+:root[data-theme="dark"] .srs-route-shell .srs-course-pill-btn,
+:root[data-theme="dark"] .srs-route-shell .srs-slot-btn,
+:root[data-theme="dark"] .srs-route-shell .srs-inline-action,
+:root[data-theme="dark"] .srs-route-shell .preferences-pill-btn,
+:root[data-theme="dark"] .srs-route-shell .srs-audio-btn,
+:root[data-theme="dark"] .srs-route-shell .reflex-tile-btn,
+:root[data-theme="dark"] .srs-route-shell .reflex-placed-tile {
+  background: rgba(30, 41, 59, 0.92) !important;
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  color: #F8FAFC !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-control-btn.active,
+:root[data-theme="dark"] .srs-route-shell .srs-course-pill-btn.is-active {
+  background: rgba(56, 189, 248, 0.20) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  color: #7DD3FC !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-inline-action-danger {
+  background: rgba(244, 63, 94, 0.20) !important;
+  border-color: rgba(251, 113, 133, 0.50) !important;
+  color: #FDA4AF !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-mode-tabs {
+  background: rgba(15, 23, 42, 0.85) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-mode-tab {
+  color: #CBD5E1 !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-mode-tab.is-active {
+  background: rgba(30, 41, 59, 0.98) !important;
+  color: #F8FAFC !important;
+  border-color: rgba(148, 163, 184, 0.42) !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-phonetic-badge,
+:root[data-theme="dark"] .srs-route-shell .srs-reflex-target-label {
+  color: #7DD3FC !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-score-accent {
+  color: #FDA4AF;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-rate-forgot {
+  background: rgba(239, 68, 68, 0.18) !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #FCA5A5 !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-rate-hard {
+  background: rgba(129, 140, 248, 0.18) !important;
+  border-color: rgba(165, 180, 252, 0.45) !important;
+  color: #C7D2FE !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-rate-good {
+  background: rgba(56, 189, 248, 0.18) !important;
+  border-color: rgba(125, 211, 252, 0.45) !important;
+  color: #BAE6FD !important;
+}
+
+:root[data-theme="dark"] .srs-route-shell .srs-rate-easy {
+  background: rgba(52, 211, 153, 0.18) !important;
+  border-color: rgba(110, 231, 183, 0.45) !important;
+  color: #A7F3D0 !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .srs-route-shell :is(.adaptive-daily-loop-card, .quick-srs-widget, .srs-empty-state, .course-grid > article) {
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(130%) !important;
+  backdrop-filter: blur(14px) saturate(130%) !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+  color: #0F172A !important;
+}
+
+html:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .srs-route-shell :is(.adaptive-daily-loop-card, .quick-srs-widget, .srs-empty-state, .course-grid > article) {
+  border-radius: 12px !important;
+  background: rgba(11, 18, 34, 0.92) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(130%) !important;
+  backdrop-filter: blur(14px) saturate(130%) !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+  color: #F8FAFC !important;
+}
+
+@media (max-width: 520px) {
+  .srs-route-shell .srs-rating-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .srs-route-shell .adaptive-daily-loop-card,
+  .srs-route-shell .quick-srs-widget,
+  .srs-route-shell .srs-empty-state {
+    padding: 14px 12px !important;
   }
 }

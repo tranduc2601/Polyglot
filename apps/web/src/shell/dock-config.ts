@@ -66,6 +66,7 @@ export const SHELL_SECONDARY_DOCK_ITEMS: readonly DockTabSpec[] = [
 ];
 
 export const SHELL_POPOVER_SECONDARY_ITEMS: readonly DockTabSpec[] = [
+  ["srs", "review", ReviewIcon],
   ["exams", "examGoal", ExamIcon],
   ["library/my-docs", "myDocs", MyDocsIcon],
   ...SHELL_SECONDARY_DOCK_ITEMS,
@@ -131,6 +132,22 @@ export function resolveDockRouteLabel(
         : "Mock Exams";
   }
   return t(labelKey);
+}
+
+export function resolvePopoverRouteLabel(
+  route: string,
+  labelKey: CopyKey,
+  locale: Locale,
+  t: (key: CopyKey) => string,
+): string {
+  if (route === "srs") {
+    return locale === "vi"
+      ? "Ôn tập SRS"
+      : locale === "zh"
+        ? "间隔复习"
+        : "SRS Review";
+  }
+  return resolveDockRouteLabel(route, labelKey, locale, t);
 }
 
 const prefetchedRoutes = new Set<string>();

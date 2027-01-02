@@ -18,6 +18,7 @@ import {
   SHELL_SECONDARY_ROUTE_SET,
   prefetchRouteChunk,
   resolveDockRouteLabel,
+  resolvePopoverRouteLabel,
   resolvePracticeMoreLabel,
   usePetAttentionCount,
 } from "./shell/dock-config.js";
@@ -153,7 +154,7 @@ export function SpatialDock({
                   : normalizedPage === route ||
                     (route === "exams" && normalizedPage === "mock-exams") ||
                     (route === "mock-exams" && normalizedPage === "exams");
-            const textLabel = resolveDockRouteLabel(route, labelKey, locale, t);
+            const textLabel = resolvePopoverRouteLabel(route, labelKey, locale, t);
             const RenderedIcon = route === "pet" ? PawPrint : Icon;
             return (
               <button
