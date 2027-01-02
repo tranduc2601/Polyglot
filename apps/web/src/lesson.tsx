@@ -57,6 +57,7 @@ import type {
 } from "../../../packages/contracts/index.js";
 import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
 import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
+import { isTermSavedInHanzi, readSavedHanzi, saveHanziFromTerm } from "./saved-hanzi.js";
 import { api, ApiError, useData, getNotes, saveNote, deleteNote, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
@@ -245,6 +246,7 @@ export function LessonPage({
     [noteStatus, setNoteStatus] = useState<"" | "saved" | "deleted">(""),
     [savingNote, setSavingNote] = useState(false);
   const [minedTerms, setMinedTerms] = useState<Set<string>>(() => new Set());
+  const [savedHanzi, setSavedHanzi] = useState<string[]>(() => readSavedHanzi(user?.id ?? "guest"));
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const leaveResolver = useRef<((allowed: boolean) => void) | null>(null);
   const resolveLeaveConfirm = (allowed: boolean) => {
@@ -254,6 +256,9 @@ export function LessonPage({
     resolve?.(allowed);
   };
   useEffect(() => () => resolveLeaveConfirm(false), []);
+  useEffect(() => {
+    setSavedHanzi(readSavedHanzi(user?.id ?? "guest"));
+  }, [user?.id]);
   useEffect(() => {
     if (isGuest || !user?.id || !lessonId || !state.data) return;
     const ac = new AbortController();
@@ -1084,6 +1089,35 @@ export function LessonPage({
                           >
                             {minedTerms.has(v.term) ? "✓ SRS" : "+ SRS"}
                           </button>
+                          {lessonTargetLang === "zh" && /\p{Script=Han}/u.test(v.term) && (() => {
+                            const isSaved = isTermSavedInHanzi(savedHanzi, v.term);
+                            const label = isSaved
+                              ? locale === "vi"
+                                ? "✓ Đã lưu Luyện viết"
+                                : locale === "zh"
+                                  ? "✓ 已收藏到练字"
+                                  : "✓ Saved to Writing"
+                              : locale === "vi"
+                                ? "Lưu vào Luyện viết"
+                                : locale === "zh"
+                                  ? "收藏到练字"
+                                  : "Save to Writing";
+                            return (
+                              <button
+                                type="button"
+                                data-testid={`vocab-save-hanzi-${v.term}`}
+                                className={`mini-pill ${isSaved ? "active" : ""}`}
+                                aria-pressed={isSaved}
+                                title={label}
+                                onClick={() => {
+                                  const uid = user?.id ?? "guest";
+                                  setSavedHanzi(saveHanziFromTerm(uid, v.term));
+                                }}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                       {showPhonetics && v.pinyin && (

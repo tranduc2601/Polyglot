@@ -1263,3 +1263,57 @@ html:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-cont
   background: rgba(11, 18, 34, 0.88) !important;
   border-color: rgba(148, 163, 184, 0.22) !important;
 }
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-roster-strip .pet-roster-chip,
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-roster-strip .pet-roster-add-btn {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  color: #0f172a !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-roster-strip .pet-roster-chip.is-active {
+  background: #ffffff !important;
+  border-color: #1e293b !important;
+  color: #0f172a !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-roster-strip .pet-roster-species {
+  color: #334155 !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-stage-card .pet-food-btn,
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-stage-card .pet-food-btn:disabled {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  color: #0f172a !important;
+  opacity: 1 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-stage-card .pet-food-btn strong,
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-stage-card .pet-food-btn .pet-food-qty {
+  color: #0f172a !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-stage-card .pet-food-btn .pet-food-stats,
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-stage-card .pet-food-btn .pet-food-action.is-empty {
+  color: #334155 !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-stage-card .pet-food-btn .pet-food-action.is-available {
+  background: #0f172a !important;
+  color: #ffffff !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-food-extras-row .mini-pill,
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-streak-shield-row .mini-pill {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(15, 23, 42, 0.18) !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-streak-shield-row {
+  color: #0f172a !important;
+}

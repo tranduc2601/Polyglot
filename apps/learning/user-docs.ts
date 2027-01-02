@@ -500,9 +500,10 @@ export async function registerUserDocsRoutes(
       const filterTerms = request.body.terms && request.body.terms.length > 0
         ? new Set(request.body.terms.map((t) => t.trim().toLowerCase()))
         : null;
+      const vocabList = Array.isArray(docRow.vocabulary) ? docRow.vocabulary : [];
       const selected = filterTerms
-        ? docRow.vocabulary.filter((v) => filterTerms.has(v.term.toLowerCase()))
-        : docRow.vocabulary;
+        ? vocabList.filter((v) => typeof v?.term === "string" && filterTerms.has(v.term.toLowerCase()))
+        : vocabList.filter((v) => typeof v?.term === "string" && v.term.trim().length > 0);
       const result = await withTransaction(db, async (tx) => {
         const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
         await tx.query(
@@ -513,16 +514,17 @@ export async function registerUserDocsRoutes(
         let skipped = 0;
         const itemIds: string[] = [];
         for (const vocab of selected) {
-          const itemId = hashJson(["user-doc", docRow.language, vocab.term.toLowerCase(), docRow.id]);
-          const meaningText = vocab.contextSentence.slice(0, 280) || vocab.term;
+          const term = vocab.term.trim();
+          const itemId = hashJson(["user-doc", docRow.language, term.toLowerCase(), docRow.id]);
+          const meaningText = (vocab.contextSentence ?? "").trim().slice(0, 280) || term;
           const card: SrsCard = {
             itemId,
             courseId: "user-doc",
             lessonId: docRow.id,
             lessonVersion: 1,
             language: docRow.language,
-            term: vocab.term,
-            ...(vocab.pinyin ? { pinyin: vocab.pinyin } : {}),
+            term,
+            ...(typeof vocab.pinyin === "string" && vocab.pinyin.trim() ? { pinyin: vocab.pinyin.trim() } : {}),
             meaning: { vi: meaningText, en: meaningText, zh: meaningText },
             intervalDays: 0,
             stability: 0,

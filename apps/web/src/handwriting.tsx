@@ -300,6 +300,7 @@ export function Handwriting({
   onCharacterChange,
   onComplete,
   practiceScope,
+  autoPracticeToken = 0,
 }: {
   character: string;
   userId: string;
@@ -307,6 +308,7 @@ export function Handwriting({
   onCharacterChange?: (character: string) => void;
   onComplete?: (result: PracticeResult) => void;
   practiceScope?: string;
+  autoPracticeToken?: number;
 }) {
   const copy = labels[locale];
   const charInputId = useId();
@@ -330,6 +332,8 @@ export function Handwriting({
   const operation = useRef(0);
   const hintsRef = useRef(0);
   const draftRef = useRef<PracticeDraft | null>(null);
+  const pendingAutoPracticeRef = useRef(false);
+  const lastAutoTokenRef = useRef(autoPracticeToken);
   const storageOwner = practiceScope
     ? `${userId}.task.${encodeURIComponent(practiceScope)}`
     : userId;
@@ -434,7 +438,12 @@ export function Handwriting({
         } catch {
           setStorageUnavailable(true);
         }
-        setState("ready");
+        if (pendingAutoPracticeRef.current) {
+          pendingAutoPracticeRef.current = false;
+          runQuiz(native, loaded, false);
+        } else {
+          setState("ready");
+        }
       })
       .catch(() => {
         if (operation.current === token) {
@@ -475,10 +484,29 @@ export function Handwriting({
     return () => observer.disconnect();
   }, []);
 
-  function loadCharacter(next = candidate.trim()) {
+  useEffect(() => {
+    if (autoPracticeToken === lastAutoTokenRef.current) return;
+    lastAutoTokenRef.current = autoPracticeToken;
+    if (writer.current && data && state !== "loading" && state !== "error") {
+      pendingAutoPracticeRef.current = false;
+      runQuiz(writer.current, data, false);
+    } else {
+      pendingAutoPracticeRef.current = true;
+    }
+  }, [autoPracticeToken, data, state]);
+
+  function loadCharacter(next = candidate.trim(), startImmediately = true) {
     try {
       strokeDataUrl(next);
       setInvalid(false);
+      if (next === character) {
+        if (startImmediately && writer.current && data) {
+          pendingAutoPracticeRef.current = false;
+          runQuiz(writer.current, data, false);
+        }
+        return;
+      }
+      pendingAutoPracticeRef.current = startImmediately;
       onCharacterChange?.(next);
     } catch {
       setInvalid(true);
@@ -536,12 +564,16 @@ export function Handwriting({
   }
 
   function practice(resume = false) {
+    const native = writer.current;
+    if (!native || !data) return;
+    runQuiz(native, data, resume);
+  }
+
+  function runQuiz(native: any, charData: CharacterJson, resume = false) {
     renderer.current?.parentElement?.scrollIntoView({
       block: "center",
       behavior: "instant",
     });
-    const native = writer.current;
-    if (!native || !data) return;
     const token = ++operation.current;
     native.cancelQuiz();
     const saved = resume ? draftRef.current : null;
@@ -559,7 +591,7 @@ export function Handwriting({
       dataVersion: "2.0.1",
       userId,
       character,
-      expectedStrokes: data.strokes.length,
+      expectedStrokes: charData.strokes.length,
       correctStrokes: startStroke,
       mistakes: previousMistakes,
       hints: hintsRef.current,
@@ -589,11 +621,11 @@ export function Handwriting({
         if (operation.current !== token) return;
         setCorrectStrokes(stroke.strokeNum + 1);
         setActiveStroke(
-          Math.min(stroke.strokeNum + 1, data.strokes.length - 1),
+          Math.min(stroke.strokeNum + 1, charData.strokes.length - 1),
         );
         const totalMistakes = previousMistakes + stroke.totalMistakes;
         setMistakes(totalMistakes);
-        if (draftRef.current && stroke.strokeNum + 1 < data.strokes.length)
+        if (draftRef.current && stroke.strokeNum + 1 < charData.strokes.length)
           storeDraft({
             ...draftRef.current,
             correctStrokes: stroke.strokeNum + 1,
@@ -605,7 +637,7 @@ export function Handwriting({
         if (operation.current !== token) return;
         const completed = practiceResult(
           character,
-          data.strokes.length,
+          charData.strokes.length,
           previousMistakes + summary.totalMistakes,
           hintsRef.current,
         );

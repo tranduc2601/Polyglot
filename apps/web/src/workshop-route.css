@@ -15,11 +15,12 @@
 .workshop-top-strip .workshop-trilingual-details {
   margin: 0 !important;
   flex: 0 1 auto !important;
-  padding: 6px 0 !important;
+  padding: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
   border: 0 !important;
-  border-bottom: 1px solid var(--border-subtle, var(--border)) !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
 }
 
 .workshop-top-strip .workshop-trilingual-details[open] {
@@ -341,14 +342,37 @@
 }
 
 .workshop-trilingual-details {
-  padding: 8px 0 !important;
+  padding: 0 !important;
   background: transparent !important;
   border: 0 !important;
-  border-bottom: 1px solid var(--border-subtle, var(--border)) !important;
+  border-bottom: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+
+.workshop-trilingual-summary {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 38px !important;
+  padding: 6px 10px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+  cursor: pointer !important;
+}
+
+.workshop-trilingual-summary:hover {
+  background: var(--surface-soft) !important;
+}
+
+.workshop-trilingual-summary:focus-visible {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: 2px !important;
 }
 
 .workshop-studio-accordion {
@@ -756,4 +780,122 @@ html:root[data-theme="light"] label.workshop-control-pill select,
 :root[data-theme="light"] .workshop-grid .keyboard-overlay {
   background: #f8fafc !important;
   border: 1px solid rgba(15, 23, 42, 0.14) !important;
+}
+
+.workshop-page .hanzi-controls,
+.workshop-page .workshop-draw-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+.workshop-page .hanzi-picker {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-end !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.workshop-page .hanzi-picker label {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  flex: 1 1 140px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
+.workshop-page .hanzi-picker input {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  box-sizing: border-box !important;
+}
+
+.workshop-page .hanzi-picker button[type="submit"] {
+  height: 42px !important;
+  min-height: 42px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+
+.workshop-saved-hanzi-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.workshop-saved-hanzi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.workshop-saved-hanzi-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.workshop-saved-hanzi-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.workshop-saved-hanzi-chip > button:first-child {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ink) !important;
+  font-size: 1.05rem;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+
+.workshop-saved-hanzi-chip > button:first-child.selected {
+  background: var(--accent) !important;
+  color: var(--on-ink) !important;
+}
+
+.workshop-saved-hanzi-remove {
+  min-width: 28px;
+  min-height: 36px;
+  padding: 0 6px !important;
+  border: 0 !important;
+  border-left: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+  font-size: 0.9rem;
 }
