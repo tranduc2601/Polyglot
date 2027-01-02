@@ -2347,7 +2347,7 @@ export function Admin() {
                   </button>
                 </div>
               ) : (
-                <AdminProductFeedback key={`${user.id}:${feedbackRev}`} />
+                <AdminProductFeedback key={`${user.id}:${feedbackRev}`} embedded />
               )}
             </section>
           )}

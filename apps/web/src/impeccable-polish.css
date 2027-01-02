@@ -8110,3 +8110,113 @@ html:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .catalog
   backdrop-filter: blur(12px) saturate(135%);
   border: 1px solid var(--border);
 }
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback {
+  background: #FFFFFF !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 14px !important;
+  padding: 1.25rem !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+  color: #0F172A !important;
+}
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback .feedback-item {
+  background: #F8FAFC !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 12px !important;
+  padding: 16px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  color: #0F172A !important;
+}
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback .feedback-category-badge {
+  color: #0F172A !important;
+}
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback .feedback-item time {
+  color: #475569 !important;
+}
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback .feedback-message-text {
+  color: #0F172A !important;
+}
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback .feedback-status-pill.status-new {
+  background: #E0F2FE !important;
+  border: 1px solid #7DD3FC !important;
+  color: #075985 !important;
+}
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback .feedback-status-pill.status-triaged {
+  background: #FFE4E6 !important;
+  border: 1px solid #FDA4AF !important;
+  color: #9F1239 !important;
+}
+
+html[data-admin-flat="true"]:not([data-theme="dark"]) .admin-workspace .product-feedback .feedback-status-pill.status-closed {
+  background: #D1FAE5 !important;
+  border: 1px solid #6EE7B7 !important;
+  color: #065F46 !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback {
+  background: #161B22 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 1px solid #30363D !important;
+  border-radius: 14px !important;
+  padding: 1.25rem !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+  color: #F0F6FC !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback .feedback-item {
+  background: #0D1117 !important;
+  border: 1px solid #30363D !important;
+  border-radius: 12px !important;
+  padding: 16px !important;
+  box-shadow: none !important;
+  color: #F0F6FC !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback .feedback-category-badge {
+  color: #F0F6FC !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback .feedback-item time {
+  color: #9CA3AF !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback .feedback-message-text {
+  color: #F0F6FC !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback .feedback-status-pill.status-new {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border: 1px solid rgba(56, 189, 248, 0.45) !important;
+  color: #7DD3FC !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback .feedback-status-pill.status-triaged {
+  background: rgba(251, 113, 133, 0.16) !important;
+  border: 1px solid rgba(251, 113, 133, 0.45) !important;
+  color: #FDA4AF !important;
+}
+
+html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedback .feedback-status-pill.status-closed {
+  background: rgba(52, 211, 153, 0.16) !important;
+  border: 1px solid rgba(52, 211, 153, 0.45) !important;
+  color: #6EE7B7 !important;
+}
+
+@media (max-width: 600px) {
+  html[data-admin-flat="true"] .admin-workspace .product-feedback {
+    padding: 0.9rem !important;
+  }
+
+  html[data-admin-flat="true"] .admin-workspace .product-feedback .feedback-item {
+    padding: 12px !important;
+  }
+}
