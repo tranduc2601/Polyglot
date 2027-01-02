@@ -8343,7 +8343,7 @@ html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedba
 }
 
 .srs-route-shell .primary.srs-inline-action {
-  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important;
+  background: #BE123C linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important;
   border-color: #BE123C !important;
   color: #FFFFFF !important;
 }
@@ -8669,6 +8669,7 @@ html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedba
 }
 
 html:root[data-presentation-mode="cinematic"][data-theme="light"] .srs-route-shell :is(.adaptive-daily-loop-card, .quick-srs-widget, .srs-empty-state, .course-grid > article) {
+  border-radius: 12px !important;
   background: rgba(255, 255, 255, 0.94) !important;
   -webkit-backdrop-filter: blur(14px) saturate(130%) !important;
   backdrop-filter: blur(14px) saturate(130%) !important;
@@ -8677,6 +8678,7 @@ html:root[data-presentation-mode="cinematic"][data-theme="light"] .srs-route-she
 }
 
 html:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .srs-route-shell :is(.adaptive-daily-loop-card, .quick-srs-widget, .srs-empty-state, .course-grid > article) {
+  border-radius: 12px !important;
   background: rgba(11, 18, 34, 0.92) !important;
   -webkit-backdrop-filter: blur(14px) saturate(130%) !important;
   backdrop-filter: blur(14px) saturate(130%) !important;
