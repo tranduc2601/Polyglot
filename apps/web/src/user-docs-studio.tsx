@@ -251,6 +251,53 @@ function makeRequestUuid(): string {
   return "00000000-0000-4000-8000-000000000001";
 }
 
+const CLIENT_TECH_STOPWORDS = new Set([
+  "pass", "passed", "fail", "failed", "verified", "unverified", "inferred", "exit", "code",
+  "tests", "test", "true", "false", "null", "undefined", "const", "return", "import", "export",
+  "async", "await", "function", "http", "https", "json", "stdout", "stderr", "error", "errors",
+  "status", "line", "lines", "file", "files", "path", "paths", "bash", "node", "pnpm", "vitest",
+  "playwright", "localhost", "port", "info", "warn", "warning", "debug", "todo", "none", "item",
+  "items", "data", "value", "type", "name", "string", "number", "boolean", "object", "array",
+  "void", "default", "class", "interface", "script", "scripts", "build", "dist", "server",
+  "client", "route", "routes", "check", "checks", "logs", "exitcode", "guardrail", "guardrails",
+  "typecheck", "eslint", "tsconfig", "tsx", "npm", "npx", "cmd", "git", "diff", "commit",
+]);
+
+function normalizeClientHeadingKey(raw: string): string {
+  return raw.replace(/^#+\s*/, "").replace(/[*_`~]+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function sanitizeClientSections(sections: UserDocDetail["sections"]): UserDocDetail["sections"] {
+  const seen = new Set<string>();
+  const out: UserDocDetail["sections"] = [];
+  for (const sec of sections) {
+    const key = normalizeClientHeadingKey(sec.heading);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const lines = sec.body.split("\n");
+    let idx = 0;
+    while (idx < lines.length && lines[idx]!.trim() === "") idx += 1;
+    const body =
+      idx < lines.length && normalizeClientHeadingKey(lines[idx]!) === key
+        ? lines.slice(idx + 1).join("\n").trim()
+        : sec.body.trim();
+    out.push({ ...sec, body });
+  }
+  return out.length > 0 ? out : sections.slice(0, 1);
+}
+
+function sanitizeClientVocab(vocab: UserDocDetail["vocabulary"]): UserDocDetail["vocabulary"] {
+  const seen = new Set<string>();
+  const out: UserDocDetail["vocabulary"] = [];
+  for (const item of vocab) {
+    const key = item.term.trim().toLowerCase();
+    if (!key || CLIENT_TECH_STOPWORDS.has(key) || /^[0-9a-f]{7,}$/i.test(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
 export function UserDocsStudio({
   initialDoc = null,
   initialStudioTab = "reader",
@@ -279,6 +326,7 @@ export function UserDocsStudio({
   const [statusNote, setStatusNote] = useState("");
 
   const [ingestMode, setIngestMode] = useState<"paste" | "upload">("paste");
+  const [showIngestDrawer, setShowIngestDrawer] = useState(false);
   const [titleInput, setTitleInput] = useState("");
   const [langInput, setLangInput] = useState<UserDocLanguageInput>("auto");
   const [textInput, setTextInput] = useState("");
@@ -354,6 +402,7 @@ export function UserDocsStudio({
 
   const openDocument = (doc: UserDocDetail) => {
     setActiveDoc(doc);
+    setShowIngestDrawer(false);
     setStudioTab("reader");
     setSectionIndex(0);
     setQuizAnswers({});
@@ -488,7 +537,25 @@ export function UserDocsStudio({
         });
         return next;
       });
-      setStatusNote(`${c.pushed}: +${res.pushed} (${res.totalSelected})`);
+      const singleTerm = terms && terms.length === 1 ? terms[0] : selectedVocab.length === 1 ? selectedVocab[0]!.term : null;
+      if (singleTerm) {
+        setStatusNote(
+          locale === "vi"
+            ? `Đã lưu "${singleTerm}" vào thẻ ôn tập FSRS-5`
+            : locale === "zh"
+              ? `已将“${singleTerm}”保存到 FSRS-5 复习卡`
+              : `Saved "${singleTerm}" to FSRS-5 review cards`,
+        );
+      } else {
+        const count = res.totalSelected || selectedVocab.length;
+        setStatusNote(
+          locale === "vi"
+            ? `Đã lưu ${count} từ vào thẻ ôn tập FSRS-5`
+            : locale === "zh"
+              ? `已将 ${count} 个词汇保存到 FSRS-5 复习卡`
+              : `Saved ${count} terms to FSRS-5 review cards`,
+        );
+      }
     } catch (err) {
       setError(mapUserDocError(err));
     } finally {
@@ -583,13 +650,27 @@ export function UserDocsStudio({
     );
   }
 
-  const activeSection = activeDoc?.sections[sectionIndex] ?? activeDoc?.sections[0];
+  const cleanSections = useMemo(
+    () => (activeDoc ? sanitizeClientSections(activeDoc.sections) : []),
+    [activeDoc],
+  );
+  const cleanVocabulary = useMemo(
+    () => (activeDoc ? sanitizeClientVocab(activeDoc.vocabulary) : []),
+    [activeDoc],
+  );
+  const activeSection = cleanSections[sectionIndex] ?? cleanSections[0];
   const activeDictation = activeDoc?.writingPack.dictationPrompts[dictationIdx];
+  const usageHint =
+    locale === "vi"
+      ? "Dán hoặc tải tài liệu lên để tạo thẻ FSRS-5, bài tập và bản đọc sạch."
+      : locale === "zh"
+        ? "粘贴或上传文档，即可生成 FSRS-5 记忆卡、测验和纯净阅读视图。"
+        : "Paste or upload a document to generate FSRS-5 cards, quizzes, and a clean reader.";
 
   return (
     <section className="uds-root" data-testid="user-docs-studio">
       <div className="uds-card uds-header-bar">
-        <p className="uds-subtitle">{c.subtitle}</p>
+        <p className="uds-usage-hint" data-testid="user-docs-usage-hint">{usageHint}</p>
         <span className="uds-quota-pill" data-testid="user-docs-quota">
           <AppIcon name="book" size={15} aria-hidden="true" />
           <span>
@@ -787,13 +868,16 @@ export function UserDocsStudio({
         </>
       ) : (
         <div className="uds-card" data-testid="user-docs-workspace">
-          <div className="uds-header-bar">
+          <div className="uds-header-bar uds-reader-upload-bar">
             <div className="uds-action-row">
               <button
                 type="button"
                 className="uds-btn"
                 data-testid="user-docs-back-btn"
-                onClick={() => setActiveDoc(null)}
+                onClick={() => {
+                  setShowIngestDrawer(false);
+                  setActiveDoc(null);
+                }}
               >
                 <AppIcon name="arrow-left" size={15} aria-hidden="true" />
                 <span>{c.backList}</span>
@@ -801,6 +885,19 @@ export function UserDocsStudio({
               <h2 className="uds-doc-title">{activeDoc.title}</h2>
               <span className="uds-badge">{activeDoc.language.toUpperCase()}</span>
               <span className="uds-badge">{activeDoc.sourceFormat.toUpperCase()}</span>
+              <button
+                type="button"
+                className="uds-btn"
+                data-testid="user-docs-toggle-ingest"
+                aria-expanded={showIngestDrawer}
+                onClick={() => {
+                  setShowIngestDrawer((v) => !v);
+                  setActiveDoc(null);
+                }}
+              >
+                <AppIcon name="book" size={15} aria-hidden="true" />
+                <span>{c.uploadTab}</span>
+              </button>
             </div>
 
             <div className="uds-tab-row" role="tablist" aria-label={activeDoc.title}>
@@ -832,7 +929,7 @@ export function UserDocsStudio({
             <div className="uds-reader-layout" data-testid="studio-panel-reader">
               <div className="uds-reader-main">
                 <div className="uds-toc-rail" role="navigation" aria-label={activeDoc.title}>
-                  {activeDoc.sections.map((sec, idx) => (
+                  {cleanSections.map((sec, idx) => (
                     <button
                       key={sec.id}
                       type="button"
@@ -856,7 +953,7 @@ export function UserDocsStudio({
 
               <aside className="uds-vocab-rail">
                 <div className="uds-action-row" style={{ justifyContent: "space-between", marginBottom: "10px" }}>
-                  <strong>{c.tabCards} ({activeDoc.vocabulary.length})</strong>
+                  <strong>{c.tabCards} ({cleanVocabulary.length})</strong>
                   <button
                     type="button"
                     className="uds-btn primary"
@@ -867,7 +964,7 @@ export function UserDocsStudio({
                   </button>
                 </div>
                 <div className="uds-chip-row">
-                  {activeDoc.vocabulary.map((item) => {
+                  {cleanVocabulary.map((item) => {
                     const pushed = Boolean(pushedItemIds[item.term.toLowerCase()]);
                     return (
                       <button
@@ -1129,14 +1226,14 @@ export function UserDocsStudio({
                   type="button"
                   className="uds-btn primary"
                   data-testid="studio-push-all-srs"
-                  disabled={pushingSrs || activeDoc.vocabulary.length === 0}
+                  disabled={pushingSrs || cleanVocabulary.length === 0}
                   onClick={() => void handlePushTerms()}
                 >
                   <AppIcon name="cards" size={15} aria-hidden="true" />
                   <span>{c.pushAll}</span>
                 </button>
               </div>
-              {activeDoc.vocabulary.map((item) => {
+              {cleanVocabulary.map((item) => {
                 const key = item.term.toLowerCase();
                 const itemId = pushedItemIds[key];
                 const reviewed = reviewedCards[key];

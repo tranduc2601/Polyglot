@@ -6734,6 +6734,51 @@ html:root[data-presentation-mode="cinematic"] .spatial-hud-topbar.unified-topbar
     margin: 12px auto 104px;
     gap: 6px 10px;
   }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-menu {
+    padding: 10px !important;
+    gap: 6px !important;
+    max-height: calc(100dvh - 88px - env(safe-area-inset-bottom) - env(safe-area-inset-top)) !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-menu .moon-menu-items {
+    gap: 6px !important;
+  }
+
+  :root[data-presentation-mode="cinematic"] .celestial-moon-menu .moon-menu-items .moon-nav-item {
+    min-height: 40px !important;
+    padding: 7px 9px !important;
+    font-size: 12.5px !important;
+  }
+
+  html .celestial-moon-menu .moon-user-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: 2px 0 !important;
+  }
+
+  html .celestial-moon-menu .moon-user-info {
+    flex: 1 1 auto !important;
+    flex-basis: auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  html .celestial-moon-menu .moon-user-name {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  html .celestial-moon-menu .moon-auth-btn {
+    flex-shrink: 0 !important;
+    min-height: 36px !important;
+    padding: 6px 10px !important;
+    font-size: 12.5px !important;
+  }
 }
 
 @media (forced-colors: active) {

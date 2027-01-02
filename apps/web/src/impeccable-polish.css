@@ -8614,6 +8614,12 @@ html[data-admin-flat="true"][data-theme="dark"] .admin-workspace .product-feedba
   color: #7DD3FC !important;
 }
 
+:root[data-theme="dark"] .srs-route-shell .primary.srs-inline-action {
+  background: #9F1239 linear-gradient(135deg, #BE123C 0%, #881337 100%) !important;
+  border-color: #FB7185 !important;
+  color: #FFFFFF !important;
+}
+
 :root[data-theme="dark"] .srs-route-shell .srs-inline-action-danger {
   background: rgba(244, 63, 94, 0.20) !important;
   border-color: rgba(251, 113, 133, 0.50) !important;
