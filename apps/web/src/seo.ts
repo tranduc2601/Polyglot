@@ -99,7 +99,7 @@ const ROUTE_COPY: Record<string, CopyTriple> = {
   },
   workshop: {
     vi: {
-      title: "Xưởng luyện viết chữ Hán & Trò chơi từ vựng · Polyglot",
+      title: "Luyện viết chữ Hán & Trò chơi từ vựng · Polyglot",
       description: "Luyện viết từng nét chữ Hán, gõ Pinyin IME, đối chiếu tam ngữ và đấu trường game từ vựng 4 chế độ.",
       label: "Luyện viết & trò chơi",
     },

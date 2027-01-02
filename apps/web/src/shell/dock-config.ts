@@ -119,7 +119,7 @@ export function resolveDockRouteLabel(
   }
   if (route === "workshop") {
     return locale === "vi"
-      ? "Xưởng viết"
+      ? "Luyện viết"
       : locale === "zh"
         ? "书写工坊"
         : "Workshop";

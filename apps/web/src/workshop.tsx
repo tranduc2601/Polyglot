@@ -43,6 +43,7 @@ import {
 import { playDialogueSpeech } from "./dialogue-speech.js";
 import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
 import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
+import { readSavedHanzi, removeSavedHanzi } from "./saved-hanzi.js";
 
 type Preferences = {
   mode: "typing" | "drawing" | "both";
@@ -371,6 +372,8 @@ function WorkshopSpace() {
   const { mode, language } = preferences;
   const [cacheFailed, setCacheFailed] = useState(false);
   const [character, setCharacter] = useState(() => lastCharacter(characterKey));
+  const [savedHanzi, setSavedHanzi] = useState<string[]>(() => readSavedHanzi(user.id));
+  const [autoPracticeToken, setAutoPracticeToken] = useState(0);
   const [targetIndex, setTargetIndex] = useState(0);
   const [typed, setTyped] = useState("");
   const [key, setKey] = useState("");
@@ -511,6 +514,10 @@ function WorkshopSpace() {
       localStorage.setItem(characterKey, next);
     } catch {}
   }
+  function chooseCharacterAndPractice(next: string) {
+    chooseCharacter(next);
+    setAutoPracticeToken((n) => n + 1);
+  }
   const normalizedTarget = activeTerm.normalize("NFC");
   const normalizedTyped = typed.normalize("NFC");
   const targetChars = Array.from(normalizedTarget);
@@ -539,7 +546,7 @@ function WorkshopSpace() {
           <AppIcon name="globe" tone="sapphire" size={18} />
           <span>
             {locale === "vi"
-              ? "Xưởng đối chiếu tam ngữ (Anh · Trung · Việt)"
+              ? "Đối chiếu tam ngữ (Anh · Trung · Việt)"
               : locale === "zh"
                 ? "三语对照翻译练习"
                 : "Trilingual Contrastive Studio"}
@@ -769,13 +776,57 @@ function WorkshopSpace() {
           </div>
           {language === "zh" ? (
             <>
+              {savedHanzi.length > 0 && (
+                <div
+                  className="workshop-saved-hanzi-strip"
+                  data-testid="workshop-saved-hanzi-strip"
+                >
+                  <span className="workshop-saved-hanzi-label">
+                    {locale === "vi"
+                      ? "Chữ đã lưu từ bài học"
+                      : locale === "zh"
+                        ? "课程收藏汉字"
+                        : "Saved from lessons"}
+                  </span>
+                  <div className="workshop-saved-hanzi-list">
+                    {savedHanzi.map((ch) => (
+                      <span key={ch} className="workshop-saved-hanzi-chip">
+                        <button
+                          type="button"
+                          data-testid={`saved-hanzi-btn-${ch}`}
+                          className={ch === character ? "selected" : ""}
+                          onClick={() => chooseCharacterAndPractice(ch)}
+                        >
+                          {ch}
+                        </button>
+                        <button
+                          type="button"
+                          className="workshop-saved-hanzi-remove"
+                          data-testid={`saved-hanzi-remove-${ch}`}
+                          aria-label={
+                            locale === "vi"
+                              ? `Xóa chữ ${ch}`
+                              : locale === "zh"
+                                ? `移除 ${ch}`
+                                : `Remove ${ch}`
+                          }
+                          onClick={() => setSavedHanzi(removeSavedHanzi(user.id, ch))}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
               <Handwriting
                 character={character}
                 userId={user.id}
                 locale={locale}
                 onCharacterChange={chooseCharacter}
+                autoPracticeToken={autoPracticeToken}
               />
-              <div className="action-row">
+              <div className="action-row workshop-draw-actions">
                 <button
                   type="button"
                   className="primary"
