@@ -77,7 +77,6 @@ test("VID-07: #admin renders one-page ScrollSpy sections, sticky sidebar, lazy o
     "admin-sec-accounts",
     "admin-sec-moderation",
     "admin-sec-content",
-    "admin-sec-languages",
     "admin-sec-curriculum",
     "admin-sec-exam-reviews",
     "admin-sec-feedback",

@@ -2788,20 +2788,22 @@ function App() {
               </AppErrorBoundary>
             </div>
           </main>
-          <footer className="app-footer">
-            <span>polyglot</span>
-            <nav
-              className="app-footer-links"
-              aria-label={locale === "vi" ? "Pháp lý và ghi công" : locale === "zh" ? "法律与致谢" : "Legal and attributions"}
-            >
-              <a href="/about">{locale === "vi" ? "Giới thiệu" : locale === "zh" ? "关于" : "About"}</a>
-              <a href="/contact">{locale === "vi" ? "Liên hệ" : locale === "zh" ? "联系" : "Contact"}</a>
-              <a href="#privacy">{locale === "vi" ? "Quyền riêng tư" : locale === "zh" ? "隐私" : "Privacy"}</a>
-              <a href="#terms">{locale === "vi" ? "Điều khoản" : locale === "zh" ? "条款" : "Terms"}</a>
-              <a href="#cookies">Cookie</a>
-              <a href="#credits">{locale === "vi" ? "Ghi công" : locale === "zh" ? "致谢" : "Credits"}</a>
-            </nav>
-          </footer>
+          {page !== "admin" && (
+            <footer className="app-footer">
+              <span>polyglot</span>
+              <nav
+                className="app-footer-links"
+                aria-label={locale === "vi" ? "Pháp lý và ghi công" : locale === "zh" ? "法律与致谢" : "Legal and attributions"}
+              >
+                <a href="/about">{locale === "vi" ? "Giới thiệu" : locale === "zh" ? "关于" : "About"}</a>
+                <a href="/contact">{locale === "vi" ? "Liên hệ" : locale === "zh" ? "联系" : "Contact"}</a>
+                <a href="#privacy">{locale === "vi" ? "Quyền riêng tư" : locale === "zh" ? "隐私" : "Privacy"}</a>
+                <a href="#terms">{locale === "vi" ? "Điều khoản" : locale === "zh" ? "条款" : "Terms"}</a>
+                <a href="#cookies">Cookie</a>
+                <a href="#credits">{locale === "vi" ? "Ghi công" : locale === "zh" ? "致谢" : "Credits"}</a>
+              </nav>
+            </footer>
+          )}
           {!examMode && !studyFocus && (
             <div className="global-assistant-dock">
               {presentationMode === "cinematic" && page === "spatial-phonetics" && (
@@ -2853,7 +2855,7 @@ function App() {
             </AppErrorBoundary>
           )}
         </div>
-        {!examMode && !studyFocus && presentationMode === "basic" && (
+        {!examMode && !studyFocus && presentationMode === "basic" && page !== "admin" && (
           <Suspense fallback={null}>
             <FloatingGlassDock
               page={page || "home"}

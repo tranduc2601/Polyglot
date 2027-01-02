@@ -25,6 +25,10 @@ export const feedbackCopy = (locale: Locale) =>
       empty: "Chưa có góp ý.",
       next: "Góp ý cũ hơn",
       first: "Trang đầu",
+      prevPage: "Trang trước",
+      nextPage: "Trang sau",
+      pageSize: "Mỗi trang",
+      pageOf: (p: number, total: number) => `Trang ${p} / ${total}`,
       filter: "Trạng thái góp ý",
       all: "Tất cả",
       triage: "Tiếp nhận",
@@ -52,6 +56,10 @@ export const feedbackCopy = (locale: Locale) =>
       empty: "No feedback yet.",
       next: "Older feedback",
       first: "First page",
+      prevPage: "Previous",
+      nextPage: "Next",
+      pageSize: "Per page",
+      pageOf: (p: number, total: number) => `Page ${p} / ${total}`,
       filter: "Feedback status",
       all: "All",
       triage: "Triage",
@@ -75,6 +83,10 @@ export const feedbackCopy = (locale: Locale) =>
       empty: "暂无反馈。",
       next: "更早的反馈",
       first: "首页",
+      prevPage: "上一页",
+      nextPage: "下一页",
+      pageSize: "每页显示",
+      pageOf: (p: number, total: number) => `第 ${p} / ${total} 页`,
       filter: "反馈状态",
       all: "全部",
       triage: "受理",
@@ -339,15 +351,17 @@ export function ProductFeedbackForm() {
 }
 export function AdminProductFeedback() {
   const statusFilterId = useId();
+  const pageSizeId = useId();
   const { locale, t } = useApp(),
     copy = feedbackCopy(locale);
   const [status, setStatus] = useState("new"),
-    [before, setBefore] = useState<string | null>(null),
+    [page, setPage] = useState(1),
+    [pageSize, setPageSize] = useState(10),
     [revision, setRevision] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<DisplayError>("");
   const data = useData<FeedbackPage>(
-    `/admin/feedback?limit=20${status ? `&status=${status}` : ""}${before ? `&before=${before}` : ""}`,
+    `/admin/feedback?page=${page}&pageSize=${pageSize}${status ? `&status=${status}` : ""}`,
     revision,
   );
   const active = useRef(true),
@@ -390,28 +404,50 @@ export function AdminProductFeedback() {
       }
     }
   }
+  const currentPage = data.data?.page ?? page;
+  const totalPages = Math.max(1, data.data?.totalPages ?? 1);
   return (
-    <section className="card product-feedback">
+    <section className="card product-feedback admin-surface-panel">
       <h2>{copy.title}</h2>
-      <label htmlFor={statusFilterId}>
-        {copy.filter}
-        <select
-          id={statusFilterId}
-          name="feedbackStatusFilter"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setBefore(null);
-          }}
-        >
-          <option value="">{copy.all}</option>
-          {feedbackStatuses.map((s) => (
-            <option key={s} value={s}>
-              {copy.statuses[s]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="admin-feedback-toolbar">
+        <label htmlFor={statusFilterId}>
+          {copy.filter}
+          <select
+            id={statusFilterId}
+            name="feedbackStatusFilter"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">{copy.all}</option>
+            {feedbackStatuses.map((s) => (
+              <option key={s} value={s}>
+                {copy.statuses[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label htmlFor={pageSizeId}>
+          {copy.pageSize}
+          <select
+            id={pageSizeId}
+            name="feedbackPageSize"
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(1);
+            }}
+          >
+            {[10, 20, 50].map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <Alert>{error}</Alert>
       <LoadState {...data} />
       {!data.loading && data.data && (
@@ -419,7 +455,7 @@ export function AdminProductFeedback() {
           <FeedbackRows items={data.data.items} locale={locale}>
             {(item) =>
               item.status !== "closed" && (
-                <button disabled={busy} onClick={() => void update(item)}>
+                <button type="button" disabled={busy} onClick={() => void update(item)}>
                   {busy
                     ? t("loading")
                     : item.status === "new"
@@ -429,16 +465,31 @@ export function AdminProductFeedback() {
               )
             }
           </FeedbackRows>
-          <div className="button-row">
-            {before && (
-              <button onClick={() => setBefore(null)}>{copy.first}</button>
-            )}
-            {data.data.nextCursor && (
-              <button onClick={() => setBefore(data.data!.nextCursor)}>
-                {copy.next}
-              </button>
-            )}
-          </div>
+          <nav
+            className="admin-feedback-pagination"
+            data-testid="admin-feedback-pagination"
+            aria-label={copy.title}
+          >
+            <button
+              type="button"
+              className="admin-secondary-btn"
+              disabled={currentPage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              {copy.prevPage}
+            </button>
+            <span className="admin-pagination-status" data-testid="admin-feedback-page-status">
+              {copy.pageOf(currentPage, totalPages)}
+            </span>
+            <button
+              type="button"
+              className="admin-secondary-btn"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              {copy.nextPage}
+            </button>
+          </nav>
         </>
       )}
     </section>

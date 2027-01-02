@@ -24,4 +24,8 @@ export interface ProductFeedback {
 export interface FeedbackPage {
   items: ProductFeedback[];
   nextCursor: string | null;
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
+  totalPages?: number;
 }

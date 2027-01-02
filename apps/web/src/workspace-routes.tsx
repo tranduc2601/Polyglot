@@ -321,7 +321,7 @@ export function WorkspaceOverlays({
   handleLogout: () => void;
   openAuthRoute: (mode: "login" | "signup") => void;
 }) {
-  if (examMode || studyFocus || presentationMode !== "cinematic") return null;
+  if (examMode || studyFocus || page === "admin" || presentationMode !== "cinematic") return null;
   return (
     <Suspense fallback={null}>
       <SpatialDock
