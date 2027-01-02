@@ -168,8 +168,8 @@ h1,
   padding: 12px 20px 104px !important;
 }
 
-:root[data-presentation-mode="cinematic"] main#main-content,
-:root[data-presentation-mode="basic"] main#main-content {
+:root[data-presentation-mode="cinematic"]:not([data-admin-flat="true"]) main#main-content,
+:root[data-presentation-mode="basic"]:not([data-admin-flat="true"]) main#main-content {
   max-width: 1180px !important;
   margin-inline: auto !important;
   width: 100%;
@@ -2984,8 +2984,8 @@ html:root[data-presentation-mode="cinematic"] .app-footer {
   display: inline-flex !important;
   align-items: center !important;
 }
-:root[data-presentation-mode="basic"] .workspace,
-html:root[data-presentation-mode="basic"] .app-shell .workspace {
+:root[data-presentation-mode="basic"]:not([data-admin-flat="true"]) .workspace,
+html:root[data-presentation-mode="basic"]:not([data-admin-flat="true"]) .app-shell .workspace {
   margin-left: auto !important;
   margin-right: auto !important;
   width: 100% !important;

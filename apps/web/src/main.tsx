@@ -365,12 +365,16 @@ function DeferredEffects() {
     };
     window.addEventListener("polyglot:admin-flat", syncAdminFlat);
     window.addEventListener("hashchange", syncAdminFlat);
+    syncAdminFlat();
     const finePointer =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const onPointer = (event: PointerEvent) => {
-      if (event.pointerType !== "touch") {
+      if (
+        event.pointerType !== "touch" &&
+        document.documentElement.dataset.adminFlat !== "true"
+      ) {
         setMountTrail(true);
       }
     };

@@ -41,6 +41,17 @@ html[data-admin-flat="true"][data-presentation-mode="cinematic"][data-theme="dar
   color: #f0f6fc;
 }
 
+html:root[data-admin-flat="true"] .app-shell[data-sidebar="closed"] .workspace {
+  margin-left: 0;
+  min-width: 0;
+}
+
+html:root[data-admin-flat="true"] main#main-content {
+  max-width: 1480px;
+  width: 100%;
+  padding-inline: 24px;
+}
+
 .admin-workspace {
   --admin-bg: #f7f6f2;
   --admin-surface: #ffffff;
